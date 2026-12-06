@@ -17,3 +17,13 @@ def test_recorded_subtest_cannot_disappear_or_repeat(ids):
     assert hasattr(gate, "covers_subtests"), "WO_SUBTEST_COVERAGE"
     rows = [dict(nodeid="suite::test", id=value, outcome="passed") for value in ids]
     assert not gate.covers_subtests({"suite::test": ["a"]}, rows)
+
+
+def test_independent_replay_compares_subtest_outcomes():
+    gate = api("review_gate", 7)
+    run = dict(id="run1", sha="a"*40, profile="workout", collection=False, exit_code=0,
+               status="PASS", outcomes={"suite::test": "PASS"}, collected=["suite::test"])
+    row = dict(nodeid="suite::test", id="a"*64, outcome="passed")
+    observed = gate.run_evidence({"runs": [dict(run, subtests=[row])]})
+    missing = gate.run_evidence({"runs": [dict(run, subtests=[])]})
+    assert missing != observed, "WO_SUBTEST_ARTIFACT"

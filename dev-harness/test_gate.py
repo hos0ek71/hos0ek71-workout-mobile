@@ -174,8 +174,9 @@ class JUnitTree(ET.TreeBuilder):
 def junit_cases(path):
     if path.stat().st_size > 32 * 1024 * 1024:
         raise ValueError("JUnit report too large")
-    parser = ET.XMLParser(target=JUnitTree())
-    return ET.parse(path, parser=parser).findall(".//testcase")  # nosec B314: DTD rejected before entity expansion
+    # Reject DTDs before entity expansion.
+    parser = ET.XMLParser(target=JUnitTree())  # nosec B314
+    return ET.parse(path, parser=parser).findall(".//testcase")  # nosec B314
 
 
 def covers_subtests(required, rows):
@@ -323,11 +324,10 @@ def observe(repo, sha, profile, directory, markers, *, selectors=None, collect=F
             status = "FAIL"
         if profile == "workout" and not selectors and not collect:
             reference = HERE / "templates/workout-source-regression.json"
-            if reference.is_file():
-                baseline = json.loads(reference.read_text())
-                if (not set(baseline["nodes"]) <= {safe_node(n) for n in nodes}
-                        or not covers_subtests(baseline["subtests"], subtests)):
-                    status = "INCOMPLETE"
+            baseline = json.loads(reference.read_text())
+            if (not set(baseline["nodes"]) <= {safe_node(n) for n in nodes}
+                    or not covers_subtests(baseline["subtests"], subtests)):
+                status = "INCOMPLETE"
         record.update(
             subtests=[dict(id=r["id"], nodeid=safe_node(r["nodeid"]), outcome=r["outcome"]) for r in subtests],
             exit_code=code,

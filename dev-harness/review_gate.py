@@ -80,6 +80,9 @@ def run_evidence(record):
         ids.add(run["id"])
         row = {key: run[key] for key in fields}
         row["collected"] = sorted(run["collected"])
+        row["subtests"] = sorted(
+            (entry["nodeid"], entry["id"], entry["outcome"]) for entry in run.get("subtests", [])
+        )
         evidence.append(json.dumps(row, sort_keys=True))
     require(evidence, "missing process evidence")
     return sorted(evidence)
