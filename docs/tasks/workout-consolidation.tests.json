@@ -1,0 +1,490 @@
+{
+  "schema_version": 1,
+  "task_id": "WO-CONSOLIDATE-01",
+  "spec_path": "docs/tasks/workout-consolidation.md",
+  "base_sha": "5bbc99f15dbf9e942d856201d38fa2f0c85367da",
+  "requirements": [
+    {
+      "id": "AC-1",
+      "description": "양 저장소의 불변 기준·파일 지문·이력·이전/참조 처리와 승인 경계를 재현할 수 있다."
+    },
+    {
+      "id": "AC-2",
+      "description": "대상 저장소가 신뢰된 정책·러너·승인 핀과 Python/Dart 실제 실행 증거로 누적 테스트 누락을 검출한다."
+    },
+    {
+      "id": "AC-3",
+      "description": "운영과 합성 어댑터가 단일 Workout 도메인 코드와 호환 가능한 잠금 파일을 사용한다."
+    },
+    {
+      "id": "AC-4",
+      "description": "합성 계정·고정 채팅 플래너·임시 DB가 개발 경계에 머물고 실제 세션·OAuth 사용자와 저장소가 격리된다."
+    },
+    {
+      "id": "AC-5",
+      "description": "웹·모바일·MCP의 루틴 조회·오늘 목표·초안·기록 승인·복원 계약과 계정별 데이터가 보존된다."
+    },
+    {
+      "id": "AC-6",
+      "description": "기구별 진행, 여섯 축 분석, 선택 반영, 기존 채팅 및 개인정보 정책이 보존된다."
+    },
+    {
+      "id": "AC-7",
+      "description": "두 저장소의 기존 회귀 및 Android/iOS 빌드·기기 검증이 동일 후보 SHA에서 재현되고 실제 CI와 연결된다."
+    },
+    {
+      "id": "AC-8",
+      "description": "프로젝트 문서·승인과 AI 실험 근거·미승인 계획·미해결 결함을 원래 출처와 상태로 추적한다."
+    },
+    {
+      "id": "AC-9",
+      "description": "운영 주소·인증·DB 계약의 가역적 전환은 독립 리뷰와 별도 승인 뒤에만 가능하다."
+    },
+    {
+      "id": "AC-10",
+      "description": "원본 정리는 롤백 가능 기간·승인·타 프로젝트 회귀 검증 뒤 독립적으로 수행한다."
+    }
+  ],
+  "categories": {
+    "normal": {
+      "applicability": "applicable",
+      "reason": "세 플랫폼의 조회·저장·승인 경로"
+    },
+    "boundary": {
+      "applicability": "applicable",
+      "reason": "날짜·비교 표본·기한·화면 크기 경계"
+    },
+    "data_quality": {
+      "applicability": "applicable",
+      "reason": "미기재 값, 서로 다른 기구, 불완전한 기록"
+    },
+    "invalid_input": {
+      "applicability": "applicable",
+      "reason": "허용 목록·버전·잘못된 요청·검증 입력"
+    },
+    "authorization": {
+      "applicability": "applicable",
+      "reason": "issuer+subject 및 토큰 목적·기능 활성 상태"
+    },
+    "state_transition": {
+      "applicability": "applicable",
+      "reason": "초안→미리보기→승인·취소·복원"
+    },
+    "idempotency": {
+      "applicability": "applicable",
+      "reason": "응답 유실 뒤 동일 저장·적용 재전송"
+    },
+    "concurrency": {
+      "applicability": "applicable",
+      "reason": "같은 revision, 동시에 승인·취소"
+    },
+    "failure_recovery": {
+      "applicability": "applicable",
+      "reason": "모델/DB·CI 장애, 전환·복구"
+    },
+    "feature_isolation": {
+      "applicability": "applicable",
+      "reason": "개발·운영/웹·MCP·모바일/기능 경계"
+    },
+    "regression": {
+      "applicability": "applicable",
+      "reason": "양쪽 회귀·누적 finding·분모 보존"
+    },
+    "external_services": {
+      "applicability": "applicable",
+      "reason": "Clerk·Vercel·GitHub·모델 경계를 모의/메타데이터로 검증, 실제 변경은 별도 승인"
+    }
+  },
+  "test_cases": [
+    {
+      "id": "TC-1",
+      "requirements": [
+        "AC-1",
+        "AC-8"
+      ],
+      "categories": [
+        "normal",
+        "regression"
+      ],
+      "type": "document",
+      "precondition": "S와 M의 고정 Git tree",
+      "input": "두 SHA와 대장의 파일·양쪽 SHA-256",
+      "action": "목록을 재생성하고 소스 용도 및 목적지와 대조",
+      "expected": "워크아웃 모듈·테스트·증거·공통 참조 누락 0, 변경 8개 Python 모듈 처리 결정 추적",
+      "side_effects": "운영·원본 쓰기 0",
+      "required": true,
+      "red_expectation": "not_applicable"
+    },
+    {
+      "id": "TC-2",
+      "requirements": [
+        "AC-2",
+        "AC-7"
+      ],
+      "categories": [
+        "authorization",
+        "invalid_input",
+        "regression"
+      ],
+      "type": "security",
+      "precondition": "B의 독립 부트스트랩 기준/정상 핀이 있는 합성 PR",
+      "input": "핀 누락, 다른 base/head, 재실행 attempt 또는 산출물 digest 변경",
+      "action": "정상/변조 fixture를 신뢰된 base에서 독립 판정",
+      "expected": "정상 핀만 검토 가능, 누락/불일치/열린 P1은 차단 또는 NEEDS_VERIFICATION",
+      "side_effects": "자동 병합·배포 0",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-3",
+      "requirements": [
+        "AC-3"
+      ],
+      "categories": [
+        "normal",
+        "regression",
+        "feature_isolation"
+      ],
+      "type": "integration",
+      "precondition": "격리 호스트와 dev 조립 완료",
+      "input": "동일 합성 세트 이력·루틴 설정",
+      "action": "세 경로에서 제공하는 goal·progress, 점검을 지원하는 웹·Flutter에서 review 결과와 로드한 도메인 소스 경로를 비교",
+      "expected": "같은 정책 버전·이력의 수치/근거 일치, 동일 도메인 파일 한 벌, 별도 계산기 0",
+      "side_effects": "조회에서 기록·제안 쓰기 0",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-4",
+      "requirements": [
+        "AC-3",
+        "AC-7"
+      ],
+      "categories": [
+        "external_services",
+        "regression"
+      ],
+      "type": "integration",
+      "precondition": "깨끗한 Python/Flutter 도구 환경",
+      "input": "S 운영·테스트 잠금과 M 합성/Flutter 잠금 및 병합안",
+      "action": "Python 3.10/3.12 설치·pip check·의존성 감사, Flutter 고정 잠금 복원, 운영·dev 각각 import",
+      "expected": "모드별 해시 해결, 운영에서 웹/MCP/합성평가 import 가능, dev 서버 작동, 구성 간 의존성 충돌 0",
+      "side_effects": "실사용 DB·Gemma 연결 0",
+      "required": true,
+      "red_expectation": "baseline_protection"
+    },
+    {
+      "id": "TC-5",
+      "requirements": [
+        "AC-4"
+      ],
+      "categories": [
+        "authorization",
+        "feature_isolation",
+        "external_services"
+      ],
+      "type": "security",
+      "precondition": "M의 disposable_postgres, 합성 앱과 별도 운영 구성 팩토리",
+      "input": "깨끗한 개발 환경, 잘못된 소켓/표식·상속한 PG 설정, 운영에서 dev 경로 조회",
+      "action": "합성 생성/종료와 실패 조건, 운영 빌드의 경로·import·인증 요청을 대조",
+      "expected": "dev는 지정한 자체 소켓만 연결, 실패 시 외부 fallback 0, 운영에 /dev/status와 합성 actor 없음",
+      "side_effects": "임시 DB만 생성·정리, 실제 DB 접속 0",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-6",
+      "requirements": [
+        "AC-4",
+        "AC-5"
+      ],
+      "categories": [
+        "authorization",
+        "invalid_input",
+        "feature_isolation"
+      ],
+      "type": "security",
+      "precondition": "두 합성 issuer/subject 및 web 세션·MCP OAuth 검증 대역",
+      "input": "다른 계정·같은 subject/다른 issuer·잘못된 audience/origin·scope, 유효한 자격",
+      "action": "각 전송 계층에 요청해 소유권·허용 목록을 비교",
+      "expected": "정상 채널만 본인 행 접근, 잘못된 채널/타인 토큰 차단, 공개 웹 허용 도구 확대 0",
+      "side_effects": "타 계정 읽기·쓰기 0",
+      "required": true,
+      "red_expectation": "baseline_protection"
+    },
+    {
+      "id": "TC-7",
+      "requirements": [
+        "AC-5"
+      ],
+      "categories": [
+        "normal",
+        "data_quality",
+        "boundary"
+      ],
+      "type": "integration",
+      "precondition": "합성 계정, 휴식 루틴과 기구별 혼합 중량 이력",
+      "input": "open_workout/get_routine, 휴식과 운동 루틴, 빈 이력과 혼합 세트",
+      "action": "웹·Flutter 합성·MCP의 루틴 카드, goal, history, 날짜/단위·타입 비교",
+      "expected": "휴식 종목 0개, 미기록은 null, 확정 reps는 정수, 입력·목표의 기존 표시 타입 일치",
+      "side_effects": "읽기 전용",
+      "required": true,
+      "red_expectation": "baseline_protection"
+    },
+    {
+      "id": "TC-8",
+      "requirements": [
+        "AC-5"
+      ],
+      "categories": [
+        "state_transition",
+        "concurrency",
+        "idempotency"
+      ],
+      "type": "integration",
+      "precondition": "같은 owner의 초안 revision 0, 두 클라이언트",
+      "input": "A가 v0로 저장, 같은 요청 재전송, B가 v0로 다른 데이터 저장",
+      "action": "저장과 get_draft로 실제 DB를 확인",
+      "expected": "A는 v1, 동일 재전송 v1, B 충돌로 A의 초안·기구별 입력 보존",
+      "side_effects": "유효한 초안 1개, 확정 기록 0",
+      "required": true,
+      "red_expectation": "baseline_protection"
+    },
+    {
+      "id": "TC-9",
+      "requirements": [
+        "AC-5"
+      ],
+      "categories": [
+        "idempotency",
+        "failure_recovery",
+        "boundary"
+      ],
+      "type": "integration",
+      "precondition": "합성 운동일 및 owner별 루틴",
+      "input": "prepare_save 후 응답 유실·동일 token 재승인·만료/외부 계정 token",
+      "action": "화면 승인 전후와 재시도 후 확정 행/반복 배열 조회",
+      "expected": "prepared까지 확정 0, 승인 후 verified, 중복 증가 0, 만료·다른 owner 차단",
+      "side_effects": "승인한 기록만 1회 쓰기",
+      "required": true,
+      "red_expectation": "baseline_protection"
+    },
+    {
+      "id": "TC-10",
+      "requirements": [
+        "AC-5",
+        "AC-6"
+      ],
+      "categories": [
+        "state_transition",
+        "concurrency",
+        "authorization"
+      ],
+      "type": "integration",
+      "precondition": "각각 독립된 합성 계정. 복원은 현재/이전 버전이 있는 루틴, 점검은 v0와 두 후보",
+      "input": "수동 제안/복원, 점검 일부 선택 후 재전송·취소/승인 경합, 교차 채널 token",
+      "action": "실제 제안·버전·선택 이외 필드·초안 테이블 비교",
+      "expected": "복원은 이력을 보존해 새 버전으로 반영. 점검에서는 올바른 선택 1회만 v1, stale 차단, 이전 취소에 타 제안 결과 반환 0",
+      "side_effects": "승인 전 및 다른 제안/계정 버전 변화 0",
+      "required": true,
+      "red_expectation": "baseline_protection"
+    },
+    {
+      "id": "TC-11",
+      "requirements": [
+        "AC-6"
+      ],
+      "categories": [
+        "boundary",
+        "data_quality",
+        "regression"
+      ],
+      "type": "integration",
+      "precondition": "주간 8주와 마지막 운동일 기준 비교창 경계에 합성 기록",
+      "input": "같은 중량 6회 36→27, 기구/단위 다름, 3종목 중 1종목 충분",
+      "action": "기존 progress 결과·여섯 축·위젯/앱의 근거 비교",
+      "expected": "비교창·분모·표시 일치, 1/3 충분, 세션과 실제 운동일 분리, 혼합 기구에 근거 없는 변경 없음",
+      "side_effects": "분석만으로 루틴 변경 0",
+      "required": true,
+      "red_expectation": "baseline_protection"
+    },
+    {
+      "id": "TC-12",
+      "requirements": [
+        "AC-6"
+      ],
+      "categories": [
+        "external_services",
+        "invalid_input",
+        "failure_recovery",
+        "feature_isolation"
+      ],
+      "type": "integration",
+      "precondition": "모델/네트워크 대역, 기능별 활성 플래그·합성 계정",
+      "input": "허용 공개 문구, 비공개 입력, 429·시간 초과, 개인 점검, 이름 있는 합성 평가",
+      "action": "chat/confirm·FixturePlanner·LangChain 합성 전송 경계를 관찰",
+      "expected": "개인 점검·비공개 입력 외부 전송 0, 정상 모델 경로 규정 횟수, 실패시 신규 실행/적용 0",
+      "side_effects": "실제 Cloudflare 호출·인증정보 저장 0",
+      "required": true,
+      "red_expectation": "baseline_protection"
+    },
+    {
+      "id": "TC-13",
+      "requirements": [
+        "AC-2",
+        "AC-7"
+      ],
+      "categories": [
+        "regression",
+        "failure_recovery"
+      ],
+      "type": "integration",
+      "precondition": "각 기준에서 독립 수집한 pytest ID·파라미터·subtest 및 기존 결함 목록",
+      "input": "원본 전체와 대상 후보, 기존 필수 1개 누락·subtest 일부 오류인 합성 수집 사례",
+      "action": "양쪽 목록과 setup/call/teardown·JUnit·프로세스 결과·관찰값 교차 대조",
+      "expected": "필수 스킵/누락/빈 수집/불완전 subtest는 비통과, 동등성을 승인한 대체만 허용",
+      "side_effects": "기존 실패와 미완료 기록 보존",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-14",
+      "requirements": [
+        "AC-7"
+      ],
+      "categories": [
+        "regression",
+        "normal"
+      ],
+      "type": "integration",
+      "precondition": "고정 Flutter SDK/JDK/macOS Xcode와 해시 고정 Python·Chromium",
+      "input": "모든 Dart unit/widget, 웹 브라우저, MCP, APK·iOS simulator 산출물",
+      "action": "flutter analyze/test, Python 전체와 브라우저, 두 플랫폼 빌드·패키지/실행 파일 검증",
+      "expected": "분석 오류·필수 실패/스킵 0, 빌드 각각 성공, 화면 회귀·MCP 메타데이터 유지",
+      "side_effects": "서명 배포·스토어 업로드 0",
+      "required": true,
+      "red_expectation": "baseline_protection"
+    },
+    {
+      "id": "TC-15",
+      "requirements": [
+        "AC-4",
+        "AC-5",
+        "AC-7"
+      ],
+      "categories": [
+        "normal",
+        "state_transition",
+        "external_services"
+      ],
+      "type": "integration",
+      "precondition": "각각 새 Android emulator/iOS simulator와 임시 합성 DB",
+      "input": "integration_test/workout_flow_test.dart, 풀업 13·12·11",
+      "action": "기기→서버 상태 확인, 입력·미리보기·승인 후 서버 이력 재조회, 각 플랫폼 결과 수집",
+      "expected": "두 플랫폼에서 실제 실행 종료 0, 동일 확정 데이터. 빌드만 성공 또는 연결 중단은 미완료",
+      "side_effects": "합성 DB에 승인된 기록만 생성",
+      "required": true,
+      "red_expectation": "not_applicable"
+    },
+    {
+      "id": "TC-16",
+      "requirements": [
+        "AC-2",
+        "AC-7"
+      ],
+      "categories": [
+        "invalid_input",
+        "authorization",
+        "regression"
+      ],
+      "type": "security",
+      "precondition": "비밀 없는 PR 실행기, 보안 스캐너와 대상/원본용 정책",
+      "input": "제품 diff·의존성·Git 범위, 후보 작성 모조 결과, 재사용 JUnit",
+      "action": "실제 보안 검사와 원격 job/attempt/artifact, Dart 실제 testDone 이벤트·이름·상태 대조",
+      "expected": "기본 감사 성공, 거짓/누락/스킵/중복 증거 차단. 신규 Flutter 필수 검사는 신뢰된 프로필에서만 수용",
+      "side_effects": "로그에 계정/키/개인기록 0",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-17",
+      "requirements": [
+        "AC-9"
+      ],
+      "categories": [
+        "failure_recovery",
+        "external_services"
+      ],
+      "type": "manual",
+      "precondition": "F 완료와 합성 환경, 고정 이전 아티팩트·데이터 스키마 호환표",
+      "input": "안정 URL·auth metadata·/app·/mcp, 전환 중 발급한 합성 미리보기·초안",
+      "action": "보호된 격리 환경에서 전환과 원복, 동일 owner로 재조회 및 승인 재시도",
+      "expected": "주소/issuer/resource/토큰·버전·초안 연속성 보존, 장애시 이전 아티팩트 복구 가능",
+      "side_effects": "G1 운영 변경 0, 리허설은 합성 행만",
+      "required": true,
+      "red_expectation": "not_applicable"
+    },
+    {
+      "id": "TC-18",
+      "requirements": [
+        "AC-8"
+      ],
+      "categories": [
+        "regression",
+        "data_quality"
+      ],
+      "type": "document",
+      "precondition": "기존 승인 명세·PR·실패 증거·BACKLOG",
+      "input": "B2/B3, #22, F-008/009, 프리셋·운동과학 정책과 버튼 후보",
+      "action": "출처 SHA·상태·정답·분모와 목적지 색인/오프라인 fixture 확인",
+      "expected": "병합·승인 대기·실험/기기 미검증 분리, 계획과 과거 실패 누락 0",
+      "side_effects": "개인자료 복제 및 실험 0",
+      "required": true,
+      "red_expectation": "not_applicable"
+    },
+    {
+      "id": "TC-19",
+      "requirements": [
+        "AC-9"
+      ],
+      "categories": [
+        "authorization",
+        "state_transition",
+        "failure_recovery"
+      ],
+      "type": "manual",
+      "precondition": "리허설·독립 리뷰·운영 소유자의 별도 결정",
+      "input": "변경 승인 없는 경우와 승인된 전환/롤백 체크리스트",
+      "action": "전환 전후 배포 ID·URL·인증·비식별 상태를 비교, 실패 시 이전 배포 재지정",
+      "expected": "승인 전 변경 0, 전환시 장애 임계 조건과 롤백 담당·경로 기록",
+      "side_effects": "DB 복제/백업 덮어쓰기·자동 운영 배포 0",
+      "required": true,
+      "red_expectation": "not_applicable"
+    },
+    {
+      "id": "TC-20",
+      "requirements": [
+        "AC-10"
+      ],
+      "categories": [
+        "authorization",
+        "regression",
+        "feature_isolation"
+      ],
+      "type": "manual",
+      "precondition": "G 안정화 및 보존 기간 합의, S에서 별도 cleanup PR",
+      "input": "워크아웃을 참조하는 경로와 공용 검사, 타 프로젝트 기준 nodeid",
+      "action": "삭제 전후 참조·이력 링크·모든 영향 프로필/CI 검증, 원복 리허설",
+      "expected": "원본 정리 승인 전 파일 제거 0, 타 프로젝트 필수 테스트 누락 0, revert로 복원 가능",
+      "side_effects": "Git 이력 재작성·운영 DB 변경 0",
+      "required": true,
+      "red_expectation": "not_applicable"
+    }
+  ],
+  "regression_suites": [
+    "harness_self",
+    "workout",
+    "security",
+    "documents"
+  ]
+}
