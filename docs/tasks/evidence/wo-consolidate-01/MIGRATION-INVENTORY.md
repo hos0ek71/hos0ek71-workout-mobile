@@ -1,6 +1,6 @@
-# WO-CONSOLIDATE-01 이전 대장 · G1 승인 대기
+# WO-CONSOLIDATE-01 이전 대장 · 일괄 통합 범위
 
-S는 [my_skills @ e234ddce](https://github.com/hos0ek71/my_skills/tree/e234ddcead98c3fa4c068074f992e6ccf3b6d2e9), M은 [hos0ek71-workout-mobile @ 5bbc99f1](https://github.com/hos0ek71/hos0ek71-workout-mobile/tree/5bbc99f15dbf9e942d856201d38fa2f0c85367da)다. 양쪽 기준 변경은 0건이다. 표의 목적지는 **향후 M의 경로**이며 G1에서는 파일 목록과 Git 추적 바이트만 조사했다. 각 검증 방법은 후속 실행 조건이다. TC 번호는 [명세](../../workout-consolidation.md) 및 [테스트 계약](../../workout-consolidation.tests.json)과 같다.
+S는 [my_skills @ e234ddce](https://github.com/hos0ek71/my_skills/tree/e234ddcead98c3fa4c068074f992e6ccf3b6d2e9), M은 [hos0ek71-workout-mobile @ 5bbc99f1](https://github.com/hos0ek71/hos0ek71-workout-mobile/tree/5bbc99f15dbf9e942d856201d38fa2f0c85367da)다. 양쪽 기준 변경은 0건이다. 표의 목적지는 **향후 M의 경로**이며 G1에서는 파일 목록과 Git 추적 바이트만 조사했다. 각 검증 방법은 후속 실행 조건이다. 이 대장의 TC 번호는 [G1 설계 사례](design/design-cases.json)를 뜻한다. [현재 실행 명세](../../workout-consolidation.md)와 [필수 관문 대응표](acceptance.json)가 일괄 통합의 검증 기준이다. B~F는 대장의 기술적 영향 범위, G/H는 별도 승인할 미래 작업을 뜻한다.
 
 ## Python, 웹 및 테스트 대조
 

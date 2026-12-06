@@ -1,0 +1,214 @@
+{
+  "contract": "WO-CONSOLIDATE-01",
+  "source_sha": "e234ddcead98c3fa4c068074f992e6ccf3b6d2e9",
+  "base_sha": "5bbc99f15dbf9e942d856201d38fa2f0c85367da",
+  "execution_task": "workout-consolidation",
+  "design_reference": "design/design-cases.json",
+  "gates": [
+    {
+      "id": "inventory",
+      "design_cases": [
+        "TC-1",
+        "TC-3",
+        "TC-18"
+      ],
+      "working_directory": ".",
+      "commands": [
+        "git diff --check {base} {head}",
+        "git ls-tree -r --full-tree {head}",
+        "git -C {source} ls-tree -r --full-tree {source_sha}"
+      ],
+      "pass_condition": "대장 72개와 M 129개를 재대조. 공유 도메인 한 벌, 나머지 보존·정리 사유 출력. 동결 fixture·공용 정책·이전 명세는 해시와 상대 링크를 점검. 이전 누락 및 개인 자료 복사 0. S/H의 삭제 0.",
+      "required": true
+    },
+    {
+      "id": "dependencies",
+      "design_cases": [
+        "TC-4"
+      ],
+      "working_directory": ".",
+      "commands": [
+        "python -m pip install --require-hashes -r workout-mcp/requirements.txt -r workout-mcp/requirements-test.txt",
+        "python -m pip check",
+        "flutter pub get --enforce-lockfile"
+      ],
+      "pass_condition": "새 환경에서 Python 3.10/3.12 잠금 및 extras와 운영/합성 import를 각각 검증. dev 전용 의존성도 해시 고정 설치. 지원 SDK와 감사 결과 기록.",
+      "required": true
+    },
+    {
+      "id": "python-regression",
+      "design_cases": [
+        "TC-3",
+        "TC-5",
+        "TC-6",
+        "TC-7",
+        "TC-8",
+        "TC-9",
+        "TC-10",
+        "TC-11",
+        "TC-12",
+        "TC-13",
+        "TC-14"
+      ],
+      "working_directory": "workout-mcp",
+      "commands": [
+        "python -m pytest --collect-only -q tests",
+        "python -m pytest -q tests --junitxml={artifacts}/workout.xml"
+      ],
+      "pass_condition": "격리 PostgreSQL·Chromium에서 S 기준 전체 nodeid·파라미터·하위 사례 비교. 기구·과부하·초안·저장/복원·동시 승인·세션/OAuth·웹/MCP read-back·점검 F-001~007 및 합성 모델까지 필수 skip/실패/누락 0.",
+      "required": true
+    },
+    {
+      "id": "mobile-api",
+      "design_cases": [
+        "TC-3",
+        "TC-5",
+        "TC-7",
+        "TC-8",
+        "TC-9",
+        "TC-10",
+        "TC-11",
+        "TC-12"
+      ],
+      "working_directory": ".",
+      "commands": [
+        "python -m dev.test_suite",
+        "python -m pytest -q dev/tests/test_wire_contract.py dev/tests/test_adapter.py"
+      ],
+      "pass_condition": "dev 전용 새 소켓 클러스터에서 M 검증 보존. synthetic 상태·채널별 토큰·동시성·웹/API 호환, 루틴과 확인 전후 DB 부작용 비교. S의 TCP fixture와 별도 프로세스.",
+      "required": true
+    },
+    {
+      "id": "evaluators",
+      "design_cases": [
+        "TC-12",
+        "TC-18"
+      ],
+      "working_directory": ".",
+      "commands": [
+        "python -m pytest -q docs/tasks/evidence/wo-agent-01/test_b3_2_evaluator.py docs/tasks/evidence/wo-agent-01/test_b3_diagnostic.py docs/tasks/evidence/wo-agent-01/test_probe.py"
+      ],
+      "pass_condition": "오프라인 합성 평가기·manifest 및 보존된 기존 결과 재조회. 소스와 동일한 테스트·분모. 실제 모델 호출 0.",
+      "required": true
+    },
+    {
+      "id": "harness",
+      "design_cases": [
+        "TC-2",
+        "TC-13",
+        "TC-16"
+      ],
+      "working_directory": ".",
+      "commands": [
+        "python -m pytest -q dev-harness/tests",
+        "python dev-harness/cli.py validate-spec --repo . --task workout-consolidation --base {base} --spec {spec} --head {head}",
+        "python dev-harness/cli.py verify-red --repo . --task workout-consolidation --base {base} --spec {spec} --tests {tests} --head {head}",
+        "python dev-harness/cli.py verify-green --repo . --task workout-consolidation --base {base} --spec {spec} --tests {tests} --head {head}"
+      ],
+      "pass_condition": "실제 Git 객체와 고정 테스트, pytest 하위 결과·JUnit, 필수 프로필 누락 검출. S의 고정 검증기로 독립 재생하여 차이를 기록. 정상·skip·failure·누락·중복·불완전 subtest/Dart 이벤트·오래된 산출물 검증. 부트스트랩 판정 별도. 두 이벤트 엔진의 단순 성공 코드만으로 승인하지 않는다.",
+      "required": true
+    },
+    {
+      "id": "flutter",
+      "design_cases": [
+        "TC-7",
+        "TC-8",
+        "TC-9",
+        "TC-10",
+        "TC-11",
+        "TC-13",
+        "TC-14",
+        "TC-16"
+      ],
+      "working_directory": ".",
+      "commands": [
+        "flutter analyze --no-pub",
+        "flutter test --no-pub --machine test"
+      ],
+      "pass_condition": "M의 실제 test/ 전체 파일·그룹·이름/variant와 후보 결과 전수 대조. 원격 러너가 stdout machine events·종료 코드·수집 목록을 독립 검증. 필수 누락·skip·사례 중복·빈 성공·재사용 결과는 실패.",
+      "required": true
+    },
+    {
+      "id": "android",
+      "design_cases": [
+        "TC-14",
+        "TC-15"
+      ],
+      "working_directory": ".",
+      "commands": [
+        "flutter build apk --debug --no-pub",
+        "unzip -tq build/app/outputs/flutter-apk/app-debug.apk",
+        "apksigner verify build/app/outputs/flutter-apk/app-debug.apk",
+        "flutter test --no-pub -d {android_device} integration_test/workout_flow_test.dart"
+      ],
+      "pass_condition": "Android debug APK·서명·패키지, 같은 후보 기기 테스트 정상 종료. 독립적인 새 합성 서버에서 저장 전후 실제 재조회 및 서버 확정 데이터 검증.",
+      "required": true
+    },
+    {
+      "id": "ios",
+      "design_cases": [
+        "TC-14",
+        "TC-15"
+      ],
+      "working_directory": ".",
+      "commands": [
+        "flutter build ios --simulator --debug --no-codesign --no-pub",
+        "test -x build/ios/iphonesimulator/Runner.app/Runner",
+        "flutter test --no-pub -d {ios_device} integration_test/workout_flow_test.dart"
+      ],
+      "pass_condition": "iOS 시뮬레이터 빌드·실행 및 새 합성 서버 read-back. Android 결과와 분리. 두 플랫폼 모두 본인 운영 계정·서명·스토어 없이 검증.",
+      "required": true
+    },
+    {
+      "id": "security",
+      "design_cases": [
+        "TC-5",
+        "TC-6",
+        "TC-12",
+        "TC-16"
+      ],
+      "working_directory": ".",
+      "commands": [
+        "./scripts/security-check.sh",
+        "python -m unittest discover -s security",
+        "git diff --check {base} {head}"
+      ],
+      "pass_condition": "Workout에 적용되는 원본 보안 스캐너·개인정보·잠금 검사와 지원 버전 감사. 기준에서 제외되는 타 프로젝트 실행만 경로별 근거 기록. 실제 운영 비밀 사용 0.",
+      "required": true
+    },
+    {
+      "id": "rollback-fixture",
+      "design_cases": [
+        "TC-17"
+      ],
+      "working_directory": ".",
+      "commands": [
+        "python workout-mcp/tests/compatibility_roundtrip.py --source {source} --candidate . --head {head} --source-python {source_python}"
+      ],
+      "pass_condition": "고정 S·후보의 깨끗한 체크아웃에서 같은 일회용 Unix 소켓 DB를 사용한다. protected-resource와 익명 401, 초안 v1·루틴 v0, 구→신→구 유효 토큰·중복 응답·확정 행 수 0/1/2를 실제 비교한다. 운영 연결·변경 0.",
+      "required": true
+    },
+    {
+      "id": "remote-review",
+      "design_cases": [
+        "TC-2",
+        "TC-13",
+        "TC-14",
+        "TC-15",
+        "TC-16"
+      ],
+      "working_directory": ".",
+      "commands": [
+        "gh pr view 2 --repo hos0ek71/hos0ek71-workout-mobile --json headRefOid,baseRefOid,reviewDecision,statusCheckRollup",
+        "gh run view {run_id} --repo hos0ek71/hos0ek71-workout-mobile --json event,headSha,conclusion,jobs",
+        "gh api repos/hos0ek71/hos0ek71-workout-mobile/actions/runs/{run_id}/artifacts"
+      ],
+      "pass_condition": "각 workflow와 run/attempt·job·최신 base/head·merge 부모·산출물 digest·로컬 재생 일치. 승인 핀·원장·독립 리뷰 가능한 증거 제출. 별도 리뷰의 실제 승인 및 병합은 사용자 책임.",
+      "required": true
+    }
+  ],
+  "excluded_design_cases": {
+    "TC-19": "운영 전환·원복 별도 승인",
+    "TC-20": "원본 경로 삭제·병합 별도 승인"
+  }
+}
