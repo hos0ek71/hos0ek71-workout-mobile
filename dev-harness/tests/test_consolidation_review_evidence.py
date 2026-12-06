@@ -22,8 +22,13 @@ def test_observer_only_change_is_bootstrap(monkeypatch, tmp_path):
                         {"commit": {"sha": project.base}, "protected": False})
     monkeypatch.setattr(gate, "flat_pages", lambda *args: [])
     monkeypatch.setattr(gate, "verify_tests", lambda *args: {"status": "GREEN", "runs": []})
+    # Successful jobs and well-formed artifacts still cannot confer trust on a changed observer.
+    monkeypatch.setattr(gate, "check_runs", lambda *args: True)
+    monkeypatch.setattr(gate, "verified_artifact", lambda *args: {"id": 1})
+    monkeypatch.setattr(gate, "verified_flutter", lambda *args: {"id": 2})
     result = gate.verify(2, tests=project.tests, **project.args())
     assert result["bootstrap_or_changed_workflow"] is True
+    assert result["checks_ok"] is False
 
 
 def test_junit_outcomes_survive_red_and_green_replay(tmp_path):

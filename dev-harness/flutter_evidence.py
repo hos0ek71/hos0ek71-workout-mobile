@@ -1,6 +1,7 @@
 """Run Flutter with fresh stdout and compare each completed case to the reference checkout."""
 import argparse
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -64,27 +65,88 @@ def machine_rows(output):
         yield value
 
 
-def execute(root):
+def public_event(event):
+    """Keep the machine fields used for adjudication, excluding logs, stacks and local paths."""
+    kind = event["type"]
+    if kind == "suite":
+        suite = event["suite"]
+        path = re.search(r"(?:^|/)((?:integration_test|test)/[^:]+\.dart)$", suite["path"])
+        if not path:
+            raise ValueError("unrecognized suite path")
+        return {"type": kind, "suite": {"id": suite["id"], "path": path[1]}}
+    if kind == "testStart":
+        test = event["test"]
+        name = test["name"]
+        if name.startswith("loading "):
+            name = "loading " + Path(name[8:]).name
+        return {"type": kind, "test": {"id": test["id"], "suiteID": test["suiteID"], "name": name}}
+    fields = {
+        "testDone": ("testID", "result", "skipped", "hidden"),
+        "error": ("testID",),
+        "done": ("success",),
+    }
+    # Runner auxiliary events carry no adjudication fields. Retain their order
+    # so even a print after the terminal event is detected during replay.
+    return {"type": kind, **{key: event[key] for key in fields.get(kind, ())}}
+
+
+def execute(root, sha):
     subprocess.run(["flutter", "pub", "get", "--enforce-lockfile"], cwd=root, check=True)
-    run = subprocess.run(["flutter", "test", "--machine", "--no-pub", "test"],
-                         cwd=root, stdout=subprocess.PIPE, timeout=600, text=True)
-    return completed(machine_rows(run.stdout), run.returncode)
+    proc = subprocess.run(["flutter", "test", "--machine", "--no-pub", "test"],
+                          cwd=root, stdout=subprocess.PIPE, timeout=600, text=True)
+    run = {"id": uuid4().hex, "sha": sha, "events": [], "exit_code": proc.returncode,
+           "stream_complete": False}
+    try:
+        for row in machine_rows(proc.stdout):
+            run["events"].append(public_event(row))
+        run["stream_complete"] = True
+    except (KeyError, TypeError, ValueError):
+        pass  # Preserve the observed prefix and the real exit code for a failed job.
+    return run
 
 
-if __name__ == "__main__":
+def replay(record, reference, candidate):
+    """Derive the completed case sets again from the two recorded executions."""
+    runs = record["runs"]
+    if set(runs) != {"reference", "candidate"}:
+        raise ValueError("missing Flutter process")
+    case_sets = []
+    seen = set()
+    for role, sha in (("reference", reference), ("candidate", candidate)):
+        run = runs[role]
+        if (run["sha"] != sha or record[role] != sha or run["stream_complete"] is not True
+                or not run["id"] or run["id"] in seen or type(run["exit_code"]) is not int):
+            raise ValueError("mismatched Flutter execution")
+        seen.add(run["id"])
+        case_sets.append(completed(run["events"], run["exit_code"]))
+    old, new = case_sets
+    if old - new:
+        raise ValueError(f"{len(old-new)} previously passing cases missing")
+    return sorted(old), sorted(new)
+
+
+def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--reference", type=Path, required=True)
     parser.add_argument("--candidate", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--policy-sha")
     args = parser.parse_args()
     if args.reference.resolve() == args.candidate.resolve():
         parser.error("provide two separate checkouts")
-    old = execute(args.reference)
-    new = execute(args.candidate)
-    if old - new:
-        raise ValueError(f"{len(old-new)} previously passing cases missing")
-    refs = [subprocess.check_output(["git", "-C", root, "rev-parse", "HEAD"], text=True).strip()
-            for root in (args.reference, args.candidate)]
-    with args.output.open("x") as file:
-        json.dump({"execution_id": uuid4().hex, "reference": refs[0], "candidate": refs[1],
-                   "baseline": sorted(old), "completed": sorted(new)}, file, indent=2)
+    record = {"execution_id": uuid4().hex, "runs": {}, "policy_sha": args.policy_sha,
+              "ci_run_id": os.environ.get("GITHUB_RUN_ID"),
+              "ci_run_attempt": os.environ.get("GITHUB_RUN_ATTEMPT")}
+    try:
+        for role, root in (("reference", args.reference), ("candidate", args.candidate)):
+            sha = subprocess.check_output(["git", "-C", root, "rev-parse", "HEAD"], text=True).strip()
+            record[role] = sha
+            record["runs"][role] = execute(root, sha)
+        record["baseline"], record["completed"] = replay(record, record["reference"], record["candidate"])
+    finally:
+        with args.output.open("x") as file:
+            json.dump(record, file, ensure_ascii=False, indent=2)
+
+
+if __name__ == "__main__":
+    main()

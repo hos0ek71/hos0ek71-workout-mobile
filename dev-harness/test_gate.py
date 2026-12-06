@@ -280,13 +280,15 @@ def observe(repo, sha, profile, directory, markers, *, selectors=None, collect=F
                 xml_count = len(cases)
                 for case in cases:
                     prop = case.find("./properties/property[@name='dh_node']")
-                    if prop is not None:
-                        outcomes = {
-                            tag
-                            for tag in ("skipped", "error", "failure")
-                            if case.find(tag) is not None
-                        }
-                        xml_nodes.setdefault(prop.get("value"), set()).update(outcomes)
+                    if prop is None or not prop.get("value"):
+                        raise ValueError("JUnit case without observed identity")
+                    verdicts = [tag for tag in ("skipped", "error", "failure")
+                                if case.find(tag) is not None]
+                    if len(verdicts) > 1:
+                        raise ValueError("ambiguous JUnit case")
+                    xml_nodes.setdefault(prop.get("value"), []).append(
+                        verdicts[0] if verdicts else "passed"
+                    )
             except (ValueError, ET.ParseError):
                 events = {}
         status = classify_run(events, code, timed)
@@ -314,7 +316,7 @@ def observe(repo, sha, profile, directory, markers, *, selectors=None, collect=F
                     else "ERROR"
                 )
         if not collect and any(
-            xml_nodes.get(n) for n, v in results.items() if v == "PASS"
+            xml_nodes.get(n) != ["passed"] for n, v in results.items() if v == "PASS"
         ):
             status = "FAIL"
         subtests = events.get("subtests", [])
@@ -342,6 +344,7 @@ def observe(repo, sha, profile, directory, markers, *, selectors=None, collect=F
                 if marker in markers.get(n, ())
             },
             junit_cases=xml_count,
+            junit_outcomes={safe_node(n): sorted(verdicts) for n, verdicts in xml_nodes.items()},
         )
         return record, results
 

@@ -32,3 +32,14 @@ Android 공간 확보 후 에뮬레이터 부팅, APK 검사 및 어댑터 11개
 91ac50b의 iPhone 시뮬레이터는 완료했다. Android API 36 에뮬레이터에서는 APK 설치 및 Dart 테스트 시작 후 기기 자체가 adb 목록에서 사라졌다. 테스트 종료 코드 79를 확인한 뒤, 사라진 기기를 계속 대기하던 진단 단계만 취소했다. 메모리 부족 여부는 이 로그에서 확정할 수 없다. 같은 Android SDK 36으로 앱을 빌드하고 디버그 APK 서명을 검증한 뒤, 전용 API 30 에뮬레이터에서 같은 사용 흐름을 검증한다. 호스팅 러너에서 Gradle·에뮬레이터 메모리를 제한하고 기기 연결이 끊겨도 호스트 진단부터 남긴다. [API 36 실행 기록](https://github.com/hos0ek71/hos0ek71-workout-mobile/actions/runs/47658869603)
 
 API 30 이미지도 호스트 Emulator 37.3.10에서 Dart 테스트 시작 37초 후 기기가 사라졌다. 종료 후 호스트 가용 메모리는 6.7 GiB, 디스크는 13 GiB였고 커널 OOM 기록은 관측되지 않았다. 원인은 미확정이다. CI 전용 에뮬레이터를 [Google 공식 아카이브](https://developer.android.com/studio/emulator_archive)의 35.6.11 및 게시된 SHA-256으로 고정하고, Android에서는 adb reverse 경유 loopback과 소프트웨어 그래픽으로 원래 Dart 검증을 실행한다. 실패 시 실시간으로 수집한 앱 로그를 남긴다. [37.3.10 실행](https://github.com/hos0ek71/hos0ek71-workout-mobile/actions/runs/47660837646)
+
+### 독립 리뷰 후속 · WO-CONS-IR-01 / WO-CONS-IR-02
+
+최초 리뷰 HEAD는 `02e8d686311f6666aeeecc9ae0c056b58fb97c50`이다. 승인된 명세와 테스트 핀은 동일하다. 다음 테스트는 `dev-harness/tests/test_consolidation_review_evidence.py`에 남겼다.
+
+| 결함 | 재현과 수정 | 재검증 대상 |
+|---|---|---|
+| WO-CONS-IR-01 · P1 | `test_observer_only_change_is_bootstrap`에서 Flutter 관찰기 파일만 변경하면 후보 결과가 신뢰 관문을 통과하던 판정을 재현했다. CI는 일반 PR에서 기준 커밋의 관찰기를 실행한다. 기준에 관찰기가 없는 최초 PR #2는 승인한 최초 이력에서만 후보 관찰기로 실행하고, 자동 신뢰와 독립 승인을 분리한다. | 워크플로 또는 관찰기 변경 시 현재 증거가 정상이어도 자동 신뢰를 보류한다. |
+| WO-CONS-IR-02 · P1 | Flutter의 성공·실패 두 경로에서 이벤트와 종료값이 누락됐으며, Python의 JUnit 판정을 바꿔도 원격·로컬 증거 비교가 같았다. Flutter 기준·후보 각각의 실행 ID, 커밋, 판정용 이벤트와 종료값을 남긴다. Python은 개별 JUnit 식별자와 판정을 보존하고 독립 실행과 대조한다. | 원격 Flutter ZIP의 출처·해시와 내부 핀을 대조하고 두 이벤트열에서 완료 목록을 다시 산출한다. 정상과 잘린 이벤트, 잘못된 요약·attempt·관찰기 SHA·중복 실행 ID를 검증한다. |
+
+최초 실패 테스트 커밋은 `8053f81c6caa1a2a17eb9df21a79eb8e44b48df4`다. 원격 판독 회귀는 `b80557eb4124e8adb73b9173c71e3878f0a33e3a`에 추가했다. 실행별 증거와 최종 재리뷰 요청은 [PR #2](https://github.com/hos0ek71/hos0ek71-workout-mobile/pull/2)에 기록한다.

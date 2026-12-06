@@ -7,6 +7,7 @@ import re
 import subprocess
 import zipfile
 
+from flutter_evidence import replay as replay_flutter
 from spec_validator import Missing, ancestor, decode, git, require, valid_sha, validate
 from test_gate import diff_paths, required_workflows, safe_node, verify as verify_tests
 
@@ -79,6 +80,15 @@ def run_evidence(record):
         )
         ids.add(run["id"])
         row = {key: run[key] for key in fields}
+        junit = run["junit_outcomes"]
+        require(isinstance(junit, dict)
+                and set(junit) == (set() if run["collection"] else set(run["collected"]))
+                and all(isinstance(values, list) and values and
+                        all(v in {"passed", "failure", "error", "skipped"} for v in values)
+                        for values in junit.values())
+                and sum(len(values) for values in junit.values()) == run["junit_cases"],
+                "incomplete JUnit case evidence")
+        row["junit_outcomes"] = {n: sorted(values) for n, values in junit.items()}
         row["collected"] = sorted(run["collected"])
         row["subtests"] = sorted(
             (entry["nodeid"], entry["id"], entry["outcome"]) for entry in run.get("subtests", [])
@@ -88,49 +98,59 @@ def run_evidence(record):
     return sorted(evidence)
 
 
+ARTIFACT_ERRORS = (ValueError, KeyError, TypeError, RuntimeError, OSError, Missing,
+                   subprocess.TimeoutExpired, zipfile.BadZipFile)
+
+
+def artifact_record(run, prefix, filename):
+    run_id, attempt = run["id"], run["run_attempt"]
+    name = f"{prefix}-{run_id}-{attempt}"
+    artifacts = flat_pages(
+        f"actions/runs/{run_id}/artifacts?per_page=100", "artifacts"
+    )
+    matches = [a for a in artifacts if a["name"] == name]
+    require(len(matches) == 1, "current artifact unavailable")
+    artifact = matches[0]
+    source = artifact["workflow_run"]
+    require(
+        source["id"] == run_id
+        and source["head_sha"] == run["head_sha"]
+        and artifact["expired"] is False,
+        "artifact source mismatch",
+    )
+    require(
+        type(artifact["id"]) is int
+        and 0 < artifact["size_in_bytes"] <= 8 * 1024 * 1024,
+        "invalid artifact metadata",
+    )
+    response = subprocess.run(
+        ["gh", "api", f"repos/{REPOSITORY}/actions/artifacts/{artifact['id']}/zip"],
+        capture_output=True,
+        timeout=60,
+    )
+    raw = response.stdout
+    require(
+        response.returncode == 0
+        and len(raw) == artifact["size_in_bytes"]
+        and "sha256:" + hashlib.sha256(raw).hexdigest() == artifact["digest"],
+        "artifact download mismatch",
+    )
+    with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+        require(
+            archive.namelist() == [filename]
+            and archive.infolist()[0].file_size <= 32 * 1024 * 1024,
+            "unexpected artifact contents",
+        )
+        record = decode(archive.read(filename))
+    return record, dict(id=artifact["id"], run_id=run_id, attempt=attempt, digest=artifact["digest"])
+
+
 def verified_artifact(run, pins, replay):
     if not run or replay.get("status") != "GREEN":
         return None
     try:
+        record, meta = artifact_record(run, "dh-validation", "dh-result.json")
         run_id, attempt = run["id"], run["run_attempt"]
-        name = f"dh-validation-{run_id}-{attempt}"
-        artifacts = flat_pages(
-            f"actions/runs/{run_id}/artifacts?per_page=100", "artifacts"
-        )
-        matches = [a for a in artifacts if a["name"] == name]
-        require(len(matches) == 1, "current artifact unavailable")
-        artifact = matches[0]
-        source = artifact["workflow_run"]
-        require(
-            source["id"] == run_id
-            and source["head_sha"] == run["head_sha"]
-            and artifact["expired"] is False,
-            "artifact source mismatch",
-        )
-        require(
-            type(artifact["id"]) is int
-            and 0 < artifact["size_in_bytes"] <= 8 * 1024 * 1024,
-            "invalid artifact metadata",
-        )
-        response = subprocess.run(
-            ["gh", "api", f"repos/{REPOSITORY}/actions/artifacts/{artifact['id']}/zip"],
-            capture_output=True,
-            timeout=60,
-        )
-        raw = response.stdout
-        require(
-            response.returncode == 0
-            and len(raw) == artifact["size_in_bytes"]
-            and "sha256:" + hashlib.sha256(raw).hexdigest() == artifact["digest"],
-            "artifact download mismatch",
-        )
-        with zipfile.ZipFile(io.BytesIO(raw)) as archive:
-            require(
-                archive.namelist() == ["dh-result.json"]
-                and archive.infolist()[0].file_size <= 32 * 1024 * 1024,
-                "unexpected artifact contents",
-            )
-            record = decode(archive.read("dh-result.json"))
         expected = dict(
             pins, ci_run_id=run_id, ci_run_attempt=attempt, status="GREEN", missing=[]
         )
@@ -144,19 +164,24 @@ def verified_artifact(run, pins, replay):
             and run_evidence(record) == run_evidence(replay),
             "incomplete CI evidence",
         )
-        return dict(
-            id=artifact["id"], run_id=run_id, attempt=attempt, digest=artifact["digest"]
-        )
-    except (
-        ValueError,
-        KeyError,
-        TypeError,
-        RuntimeError,
-        OSError,
-        Missing,
-        subprocess.TimeoutExpired,
-        zipfile.BadZipFile,
-    ):
+        return meta
+    except ARTIFACT_ERRORS:
+        return None
+
+
+def verified_flutter(run, base, checkout, policy_sha):
+    if not run:
+        return None
+    try:
+        record, meta = artifact_record(run, "flutter", "flutter.json")
+        require(record["ci_run_id"] == str(run["id"])
+                and record["ci_run_attempt"] == str(run["run_attempt"])
+                and record["policy_sha"] == policy_sha, "different Flutter run or observer")
+        reference, candidate = replay_flutter(record, base, checkout)
+        require(reference == record["baseline"] and candidate == record["completed"],
+                "Flutter case summaries disagree with machine events")
+        return meta
+    except ARTIFACT_ERRORS:
         return None
 
 
@@ -414,7 +439,9 @@ def verify(pr, repo, task, base, spec, head, tests):
                 )
             )
         )
-    trusted = not any(".github/workflows/" + w in paths for w in workflows)
+    # Changes to the observer itself need independent bootstrap review as well.
+    trusted = ("dev-harness/flutter_evidence.py" not in paths and
+               not any(".github/workflows/" + w in paths for w in workflows))
     authors = {pull["user"]["login"]}
     for c in flat_pages(f"pulls/{pr}/commits?per_page=100"):
         for k in ("author", "committer"):
@@ -456,6 +483,14 @@ def verify(pr, repo, task, base, spec, head, tests):
         ),
         current,
     )
+    flutter_artifact = None
+    if "flutter.yml" in workflows:
+        first_install = pr == 2 and integration_base == "5bbc99f15dbf9e942d856201d38fa2f0c85367da"
+        flutter_artifact = verified_flutter(
+            latest_run("flutter.yml", runs, accepted), integration_base, checkout_sha,
+            head if first_install else integration_base,
+        )
+        checks = checks and bool(flutter_artifact)
     passing = (
         {
             node
@@ -467,13 +502,14 @@ def verify(pr, repo, task, base, spec, head, tests):
         if artifact
         else set()
     )
+    checks_ok = checks and trusted and known_contexts and bool(artifact)
     result = decide(
         pr,
         head,
         base,
         spec,
         pull["user"]["login"],
-        checks and trusted and known_contexts and bool(artifact),
+        checks_ok,
         events,
         fixes,
         passing,
@@ -481,8 +517,8 @@ def verify(pr, repo, task, base, spec, head, tests):
     result.update(
         task_id=contract.manifest["task_id"],
         tests=tests,
-        checks_ok=checks and known_contexts and bool(artifact),
         ci_artifact=artifact,
+        flutter_artifact=flutter_artifact,
         checkout_sha=checkout_sha,
         integration_base=integration_base,
         execution_status=current["status"],

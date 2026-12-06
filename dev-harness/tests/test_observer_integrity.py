@@ -22,7 +22,8 @@ def test_recorded_subtest_cannot_disappear_or_repeat(ids):
 def test_independent_replay_compares_subtest_outcomes():
     gate = api("review_gate", 7)
     run = dict(id="run1", sha="a"*40, profile="workout", collection=False, exit_code=0,
-               status="PASS", outcomes={"suite::test": "PASS"}, collected=["suite::test"])
+               status="PASS", outcomes={"suite::test": "PASS"}, collected=["suite::test"],
+               junit_cases=1, junit_outcomes={"suite::test": ["passed"]})
     row = dict(nodeid="suite::test", id="a"*64, outcome="passed")
     observed = gate.run_evidence({"runs": [dict(run, subtests=[row])]})
     missing = gate.run_evidence({"runs": [dict(run, subtests=[])]})

@@ -213,6 +213,8 @@ def test_p1_04_review_requires_current_ci_artifact(tmp_path, monkeypatch, fault)
                 exit_code=1,
                 collected=[NODE],
                 outcomes={NODE: "RED"},
+                junit_cases=1,
+                junit_outcomes={NODE: ["failure"]},
             ),
             dict(
                 id="local-green",
@@ -223,6 +225,8 @@ def test_p1_04_review_requires_current_ci_artifact(tmp_path, monkeypatch, fault)
                 exit_code=0,
                 collected=[NODE],
                 outcomes={NODE: "PASS"},
+                junit_cases=1,
+                junit_outcomes={NODE: ["passed"]},
             ),
         ],
     )
