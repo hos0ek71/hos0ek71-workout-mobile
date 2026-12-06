@@ -97,7 +97,14 @@ jobs:
           test -c /dev/kvm
           sudo setfacl -m "u:$(id -un):rw" /dev/kvm
           image='system-images;android-30;default;x86_64'
-          sdkmanager --sdk_root="$ANDROID_HOME" 'emulator' "$image"
+          sdkmanager --sdk_root="$ANDROID_HOME" "$image"
+          # Google's stable emulator archive and its published SHA-256.
+          archive="$RUNNER_TEMP/emulator-linux_x64-13610412.zip"
+          curl --fail --location --retry 2 https://dl.google.com/android/repository/emulator-linux_x64-13610412.zip -o "$archive"
+          echo "2fe2b56fe93ce75e1d478a40162131381d911c355efeaedb54dd1e0d0897a5cf  $archive" | sha256sum --check
+          unzip -q "$archive" -d "$RUNNER_TEMP/pinned-sdk"
+          emulator_bin="$RUNNER_TEMP/pinned-sdk/emulator/emulator"
+          "$emulator_bin" -version
           echo no | avdmanager create avd --force --name workout_ci --path "$ANDROID_AVD_HOME/workout_ci.avd" --package "$image" --device pixel_2
           python3 - <<'PYTHON'
           import os
@@ -131,8 +138,8 @@ jobs:
           else:
               raise SystemExit(f"Missing registry descriptor for {image_dir} in {roots}")
           PYTHON
-          "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx workout_ci
-          "$ANDROID_HOME/emulator/emulator" -avd workout_ci -port 5554 -accel on -no-window -no-audio -no-boot-anim -no-snapshot -cores 2 -memory 1536 -feature -Vulkan -gpu software < /dev/null > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          "$emulator_bin" -list-avds | grep -Fx workout_ci
+          nohup setsid --wait "$emulator_bin" -avd workout_ci -port 5554 -accel on -no-window -no-audio -no-boot-anim -no-snapshot -cores 2 -memory 1536 -feature -Vulkan -gpu swiftshader_indirect < /dev/null > "$RUNNER_TEMP/emulator.log" 2>&1 &
           emulator_pid=$!
           device=emulator-5554
           for attempt in {1..120}; do
@@ -204,7 +211,14 @@ jobs:
               jq -e '.structuredContent | {date, exercise: .exercises[0]}'
           }
           read_plan > "$RUNNER_TEMP/before.json"
-          flutter test --no-pub --reporter expanded -d "$WORKOUT_TEST_DEVICE" integration_test/workout_flow_test.dart
+          device_args=()
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            adb -s "$WORKOUT_TEST_DEVICE" reverse tcp:8765 tcp:8765
+            adb -s "$WORKOUT_TEST_DEVICE" logcat -c
+            adb -s "$WORKOUT_TEST_DEVICE" logcat -v brief 'flutter:I' 'AndroidRuntime:E' '*:S' > "$RUNNER_TEMP/device-app.log" 2>&1 &
+            device_args=(--no-enable-impeller --dart-define=WORKOUT_DEV_URL=http://127.0.0.1:8765)
+          fi
+          flutter test --no-pub --reporter expanded -d "$WORKOUT_TEST_DEVICE" "${device_args[@]}" integration_test/workout_flow_test.dart
 
           read_plan > "$RUNNER_TEMP/after.json"
           jq -en --slurpfile before "$RUNNER_TEMP/before.json" --slurpfile after "$RUNNER_TEMP/after.json" \
@@ -230,6 +244,7 @@ jobs:
           adb_bin="$ANDROID_HOME/platform-tools/adb"
           df -h "$RUNNER_TEMP"
           free -h
+          tail -40 "$RUNNER_TEMP/device-app.log" || true
           sudo journalctl -k -b --no-pager | grep -Ei 'out of memory|killed process|oom-kill' | tail -12 || true
           tail -50 "$RUNNER_TEMP/emulator.log"
           tail -50 "$RUNNER_TEMP/workout-adapter.log" || true
