@@ -27,3 +27,9 @@ def test_independent_replay_compares_subtest_outcomes():
     observed = gate.run_evidence({"runs": [dict(run, subtests=[row])]})
     missing = gate.run_evidence({"runs": [dict(run, subtests=[])]})
     assert missing != observed, "WO_SUBTEST_ARTIFACT"
+
+
+def test_evidence_hides_host_shaped_parameters():
+    gate = api("test_gate", 7)
+    label = "example.invalid"
+    assert label not in gate.safe_node("tests/test_preview.py::test_host[" + label + "]")

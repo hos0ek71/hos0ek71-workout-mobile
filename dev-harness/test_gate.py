@@ -159,7 +159,7 @@ def safe_node(node):
     import hashlib
 
     if (
-        re.fullmatch(r"[\w./-]+(?:::[\w-]+)+(?:\[[\w.-]+\])?", node)
+        re.fullmatch(r"[\w./-]+(?:::[\w-]+)+(?:\[[\w-]+\])?", node)
         and len(node) <= 220
     ):
         return node

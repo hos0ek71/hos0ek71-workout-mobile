@@ -45,6 +45,14 @@ jobs:
           flutter analyze --no-pub
           flutter test --no-pub --reporter expanded
 
+      - name: Reserve hosted runner storage for the Android system image
+        if: runner.os == 'Linux'
+        run: |
+          set -eu
+          # This disposable runner only uses Flutter, Java, Android and PostgreSQL.
+          sudo rm -rf -- /usr/local/lib/android/sdk/ndk/26.* /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/lib/boost /opt/hostedtoolcache/CodeQL
+          df -h "$RUNNER_TEMP"
+
       - name: Build Android debug APK
         if: runner.os == 'Linux'
         run: |
@@ -188,7 +196,30 @@ jobs:
             tr -d '\r' < "$RUNNER_TEMP/device-status.http" | sed '1,/^$/d' | jq -e '.synthetic == true and .review == true and .chat == "synthetic"'
             adb -s "$WORKOUT_TEST_DEVICE" logcat -c
           fi
+          read_plan() {
+            curl -fsS -H 'Content-Type: application/json' -d '{"name":"get_routine","arguments":{"routine":"PUSH A"}}' http://127.0.0.1:8765/api/tool |
+              jq -e '.structuredContent | {date, exercise: .exercises[0]}'
+          }
+          read_plan > "$RUNNER_TEMP/before.json"
           flutter test --no-pub --reporter expanded -d "$WORKOUT_TEST_DEVICE" --dart-define=WORKOUT_DEV_URL=http://127.0.0.1:8765 integration_test/workout_flow_test.dart
+
+          read_plan > "$RUNNER_TEMP/after.json"
+          jq -en --slurpfile before "$RUNNER_TEMP/before.json" --slurpfile after "$RUNNER_TEMP/after.json" \
+              --arg sha "$GITHUB_SHA" --arg os "$RUNNER_OS" --argjson run "$GITHUB_RUN_ID" --argjson attempt "$GITHUB_RUN_ATTEMPT" '
+            $before[0] as $b | $after[0] as $a |
+            ($b.exercise.goal | map(.reps | tonumber)) as $reps |
+            if ($b.date | type) == "string" and $b.date == $a.date and
+              $b.exercise.history.date != $a.date and $a.exercise.history.date == $a.date and
+              $b.exercise.name == $a.exercise.name and ($reps | length) > 0 and $a.exercise.history.reps == $reps
+            then {head:$sha,os:$os,run_id:$run,attempt:$attempt,prior_history_today:false,confirmed:true,verified_sets:($reps | length)}
+            else error("native confirmation read-back mismatch") end' > "$RUNNER_TEMP/native-result.json"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: native-${{ runner.os }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/native-result.json
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Inspect unsuccessful Android device test
         if: failure() && runner.os == 'Linux' && env.WORKOUT_TEST_DEVICE != ''

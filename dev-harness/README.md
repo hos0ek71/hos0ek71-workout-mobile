@@ -7,18 +7,20 @@
 Python 3.12와 Git을 사용한다. 테스트를 실행할 Python에는 기존 `workout-mcp/requirements-test.txt`의 잠금 의존성이 필요하다. `verify-review`는 GitHub CLI의 읽기 권한으로 PR, 리뷰, collaborator 권한, Actions 실행·job과 브랜치 정보를 조회한다.
 
 ```bash
-base=30fad41213161c1423c699efc0e4ad24055cdc1d
-spec=c7ecc943a4bc8b716c963fc2e1890e6e33e479e9
-tests=c801fa64556ecf0a6e7e010f78a2d74b371987ff
+base=5bbc99f15dbf9e942d856201d38fa2f0c85367da
+spec=76ff5242f7d29805760c589ad99db9162c6e929c
+tests=581a2b50333f4c108916dc486b26ec38af2b2ce6
 head=$(git rev-parse HEAD)
-pins=(--repo . --task dev-harness-foundation --base "$base" --spec "$spec" --head "$head")
+pins=(--repo . --task workout-consolidation --base "$base" --spec "$spec" --head "$head")
 python dev-harness/cli.py validate-spec "${pins[@]}"
 python dev-harness/cli.py verify-red "${pins[@]}" --tests "$tests"
 python dev-harness/cli.py verify-green "${pins[@]}" --tests "$tests" --format markdown
-python dev-harness/cli.py verify-review "${pins[@]}" --tests "$tests" --pr 23
+python dev-harness/cli.py verify-review "${pins[@]}" --tests "$tests" --pr 2
 ```
 
 종료 0은 명세 일치, 의도된 RED, BASELINE_PASS, GREEN 또는 검토 후보를 뜻한다. 1은 계약 위반·무효 RED·실패·변경 요청, 2는 잘못된 CLI 사용법, 3은 자료/권한 부족이다. Markdown과 JSON은 같은 판정을 표시한다.
+
+Workout의 첫 하네스는 PR #2에서 도입한다. 기기 및 회귀의 추가 관문은 [승인된 실행 목록](../docs/tasks/evidence/wo-consolidate-01/acceptance.json)에 있다. 고정 Flutter SDK로 독립 체크아웃 두 개의 실제 테스트 이벤트를 대조하고, Android와 iOS는 각자 새 합성 서버에서 미리보기와 확정 저장을 실행한다. 자동 검사 뒤에는 원본 정책과 실제 GitHub 산출물을 대조하는 독립 리뷰가 필요하다.
 
 ## 작업 계약 작성
 
@@ -59,6 +61,6 @@ dh-review-v1
 
 해결 리뷰는 `resolved`에 `{"id":"DH-P1-1","fix":"<수정 SHA>","nodes":["<전체 재현 nodeid>"]}`를 추가한다. 열린 P0/P1은 후속 리뷰에서 생략해도 보존한다. 원본 리뷰 ID로 발생 조건·영향·코드 위치를 열람할 수 있다. 보고서는 정제한 ID와 관찰 지문만 담는다. GitHub 계정 권한과 실제 리뷰 상태를 검증하며 동일 계정인 구현자와 리뷰어의 별도 AI 세션 여부는 사람이 확인해야 한다. GitHub에서 관리자에 의해 삭제되거나 수정된 원본의 독립적인 영구 백업은 제공하지 않는다.
 
-PR #23은 base에 실행기가 없는 부트스트랩이다. CI가 HEAD에서 가져온 실행기로 자가 검증했다는 사실을 요약에 표시한다. 도입 이후 새 작업은 저장소 소유자가 PR 댓글 한 줄에 `dh-spec-v1 <task> <spec SHA> <tests SHA>`로 핀을 지정한다. 이는 CI 입력을 고정하는 절차다. 직접 실행한 명령에 넘긴 SHA나 댓글만으로 독립 리뷰가 성립하지 않는다. 기존 PR은 #23의 실제 병합 시간과 PR 개설 시각을 대조한다. 도입 전에 열린 PR에는 NOT_APPLICABLE을 기록하고 하네스 이미지 빌드, 자체 테스트, 계약 검증과 산출물 업로드를 건너뛴다. 보안 및 모듈별 workflow는 각자의 기존 조건으로 실행한다. 검증기·계약 정책은 해당 PR의 base에서 읽고 후보 코드는 오프라인 컨테이너에서 실행한다.
+이 저장소의 PR #2는 base에 실행기가 없는 부트스트랩이다. CI가 HEAD에서 가져온 실행기로 자가 검증했다는 사실을 요약에 표시한다. 도입 이후 새 작업은 저장소 소유자가 PR 댓글 한 줄에 `dh-spec-v1 <task> <spec SHA> <tests SHA>`로 핀을 지정한다. 이는 CI 입력을 고정하는 절차다. 직접 실행한 명령에 넘긴 SHA나 댓글만으로 독립 리뷰가 성립하지 않는다. 기존 PR은 #2의 실제 병합 시간과 PR 개설 시각을 대조한다. 도입 전에 열린 PR에는 NOT_APPLICABLE을 기록하고 하네스 이미지 빌드, 자체 테스트, 계약 검증과 산출물 업로드를 건너뛴다. 보안 및 모듈별 workflow는 각자의 기존 조건으로 실행한다. 검증기·계약 정책은 해당 PR의 base에서 읽고 후보 코드는 오프라인 컨테이너에서 실행한다.
 
 기존 GitHub 보안 및 제품 검사와 개발 하네스 결과를 함께 확인한다. 출력된 실행 증거는 CI에 7일간 보존한다. 자체 테스트·실행 증거가 녹색이어도 보호 규칙 변경·독립 승인·병합은 별도 결정이다.

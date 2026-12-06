@@ -207,6 +207,6 @@ else
     unavailable=1
 fi
 
-printf '%s\n' 'Reviewed false positives are documented in security/FINDINGS.md.'
+printf '%s\n' 'Source scanner findings: https://github.com/hos0ek71/my_skills/blob/e234ddcead98c3fa4c068074f992e6ccf3b6d2e9/security/FINDINGS.md'
 (( failed == 0 )) || exit 1
 (( unavailable == 0 )) || exit 2

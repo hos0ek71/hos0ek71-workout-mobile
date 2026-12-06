@@ -1,5 +1,7 @@
 # Workout 모바일 이관 진행 기록
 
+이 문서는 독립 Flutter 저장소 최초 이관 당시의 기록이다. 공통 백엔드로 통합한 뒤의 경로·검증·재개 지점은 [통합 진행 원장](tasks/evidence/wo-consolidate-01/PROGRESS.md)에 있다.
+
 ## 이전 출처
 
 기존 앱을 조사한 기준은 `hos0ek71/my_skills`의 `e234ddcead98c3fa4c068074f992e6ccf3b6d2e9`다. 그 저장소에서 개발한 Flutter 후보 `d342b9fa3e6da93c9479e4beeb351446d6386874`를 독립 저장소로 옮겼다. 사용자가 승인한 대상은 새 비공개 Workout 저장소다. 첫 로컬 커밋은 `ae8755862bc8a4b2eed570c3ed07c5eb3edbbb7e`다. 이전 저장소의 Git 이력과 무관한 프로젝트는 옮기지 않는다.
