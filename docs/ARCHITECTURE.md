@@ -15,3 +15,15 @@
 ## Flutter와 합성 개발 서버
 
 Flutter 앱은 루트의 lib 및 각 네이티브 디렉터리에 있다. [개발 서버](../dev/server.py)는 합성 사용자와 전용 소켓 저장소를 공통 서비스에 주입한다. 배포 진입점은 dev 패키지를 불러오지 않는다. [플랫폼별 API 및 시퀀스](tasks/workout-consolidation.md)
+
+## 공통 계산·추천과 클라이언트 책임
+
+| 현재 경로 | 책임 |
+|---|---|
+| [Flutter Repository](../lib/core/workout_repository.dart)와 lib/features/ | 화면 상태, 개발 API 요청, 서버 결과 표시 및 사용자 확인 |
+| [dev/server.py](../dev/server.py) · [dev/store.py](../dev/store.py) | 로컬 합성 어댑터, 일회용 소켓 DB, 합성 actor. 운영과 별개 조립 |
+| [neon_service.py](../workout-mcp/backend/neon_service.py) · [progress.py](../workout-mcp/backend/progress.py) | 공통 운동 목표·이력·점진적 과부하·저장/루틴 검증 |
+| [routine_review_analysis.py](../workout-mcp/backend/routine_review_analysis.py) · [routine_review_service.py](../workout-mcp/backend/routine_review_service.py) | Python/LangGraph 여섯 축 분석, 근거와 후보 생성, 선택·미리보기 및 기존 승인 연결 |
+| [routine_review_synthesis.py](../workout-mcp/backend/routine_review_synthesis.py) | 이름이 정해진 합성 사례에서만 LangChain/Gemma 후보 선택·강조 축 평가. 개인 점검 HTTP 경로는 이 모듈을 사용하지 않음 |
+
+도메인 로직을 플랫폼별로 복제하지 않는다. 실제 모델 호출은 기본 개인 점검과 구분하며, 실제 운영/Preview 전환과 출시·모바일 인증은 별도 승인한다. 기능의 단계·평가 기준은 [작업 명세](tasks/workout-routine-review.md)와 [BACKLOG](../BACKLOG.md)를 따른다.
