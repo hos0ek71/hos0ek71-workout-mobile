@@ -1,3 +1,89 @@
 # Workout 모바일
 
-합성 운동 기록을 대상으로 개발하는 Flutter iOS·Android 앱이다.
+Workout의 iOS·Android용 Flutter 앱이다. 루틴을 선택하고 기구별로 세트를 입력한 뒤 미리보기에서 운동 기록을 확정한다. 개발 서버는 매번 합성 운동 이력으로 시작한다. 앱과 Python 도메인 코드, 테스트가 이 저장소 안에 있다.
+
+| 화면 | 사용할 수 있는 기능 |
+|---|---|
+| 기록 | 마지막 운동 날짜, 이전 기록과 오늘 목표, 세트·기구 입력, 초안 저장·복원, 미리보기와 최종 저장 |
+| 진행 | 기구별 과부하 판정, 중량·반복수·운동량 추이, 최근 세션 |
+| 루틴 | 루틴 조회·편집, 변경 제안과 승인, 버전 이력과 이전 구성 복원 |
+| 점검 | 목표·우선 부위·주간 계획에 대한 Python의 여섯 축 분석, 변경 후보 선택·승인·취소 |
+| AI 채팅 | 합성 예문에 대한 고정 호출 계획과 Python 도구 실행 결과 |
+
+## 설치
+
+아래 명령은 저장소 루트에서 실행한다. Flutter stable **3.50.2**와 SDK에 포함된 Dart **3.14.2**, Python **3.12**, PostgreSQL 서버 도구(`pg_config`, `initdb`, `pg_ctl`)가 필요하다. Android 디버그 빌드에서는 JDK 21, Android SDK 36, Build Tools 36.0.0, NDK 28.2.13676358을 사용한다. iPhone 시뮬레이터에는 macOS와 Xcode가 필요하다.
+
+준비된 Codex 클라우드에서는 `. /workspace/.toolchains/workout-mobile-env.sh`로 Flutter와 Android 도구 경로를 설정한다. Python 가상환경은 `. /workspace/.venvs/workout-mobile/bin/activate`로 연다. 새 머신에서 고정 버전을 설치할 때는 다음 명령을 사용한다.
+
+```sh
+git clone --depth 1 --branch 3.50.2 https://github.com/flutter/flutter.git "$HOME/flutter-3.50.2"
+test "$(git -C "$HOME/flutter-3.50.2" rev-parse HEAD)" = 7ba05ddf9b7af365a5d690bd7c42718d74a17a75
+export PATH="$HOME/flutter-3.50.2/bin:$PATH"
+flutter --version
+flutter doctor -v
+python3.12 -m venv .venv
+. .venv/bin/activate
+python -m pip install --require-hashes -r python/workout/requirements.txt -r python/workout/requirements-test.txt
+flutter pub get --enforce-lockfile
+```
+
+## 실행
+
+1. 첫 번째 터미널에서 Python 가상환경을 활성화하고 다음을 실행한다.
+
+   ```sh
+   python -m dev.server --review --chat
+   ```
+
+   어댑터는 `127.0.0.1:8765`에만 바인딩한다. 일반 사용자 권한으로 전용 Unix 소켓에 임시 PostgreSQL을 띄우고 정상 종료 시 삭제한다. 앱을 다시 열면 실행 중인 서버에서 초안을 복원할 수 있다. `--review`는 루틴 점검, `--chat`은 합성 채팅을 활성화한다.
+
+2. 두 번째 터미널에서 어댑터 상태를 확인하고 기기를 선택한다.
+
+   ```sh
+   curl -fsS http://127.0.0.1:8765/dev/status
+   flutter pub get --enforce-lockfile
+   flutter devices
+   flutter run --debug -d <device-id>
+   ```
+
+   상태 응답에서 `synthetic`이 `true`인지 확인한다. 앱은 Android 에뮬레이터에서 `http://10.0.2.2:8765`, iPhone 시뮬레이터에서 `http://127.0.0.1:8765`를 사용한다. 서버 포트를 바꾸면 `--port`와 앱의 `--dart-define=WORKOUT_DEV_URL=...`에 같은 포트를 지정한다. 합성 연결은 디버그 모드에서만 활성화된다.
+
+3. ‘가슴 · PUSH A’에서 첫 종목의 세트를 입력하고 완료를 선택한다. ‘저장 검증 및 미리보기’에서 기록을 확인하고 ‘확인 · 운동 기록 저장’을 누른다. ‘진행’에서 저장한 기록을 볼 수 있다.
+
+## 검증
+
+```sh
+flutter analyze --no-pub
+flutter test --no-pub --reporter expanded
+python -m dev.test_suite
+flutter build apk --debug --no-pub
+```
+
+Python 테스트 명령은 독립된 임시 DB를 만들어 도메인 회귀 테스트와 HTTP 어댑터 테스트를 실행한다. Dart 단위·위젯 테스트는 화면 상태와 네트워크 실패·재시도를 검사한다. 기기에서 실제 서비스를 검증할 때는 매번 새 합성 어댑터를 실행하고 다음 명령을 사용한다.
+
+```sh
+flutter test --no-pub -d <device-id> integration_test/workout_flow_test.dart
+# macOS의 iPhone 시뮬레이터용 앱 빌드
+flutter build ios --simulator --debug --no-codesign --no-pub
+```
+
+기기 검증용 GitHub Actions는 수동 실행 방식이다. 플랫폼별 검증 결과, 기존 서비스와의 대응 관계, 합성 채팅의 범위는 아래 문서에 있다.
+
+- [기능 대응표와 테스트 계약](docs/PORTING.md)
+- [검증 결과와 남은 항목](docs/PROGRESS.md)
+
+### 브라우저에서 화면 확인
+
+합성 어댑터를 실행한 상태에서 저장소 루트의 앱과 잠금 파일을 임시 Web 프로젝트에 복사한다. Flutter 앱을 디버그 모드로 실행하며 새 Web 프로젝트는 임시 디렉터리에만 둔다.
+
+```sh
+app_root="$PWD"
+preview_dir=$(mktemp -d)
+flutter create --platforms=web --project-name workout_mobile --no-pub "$preview_dir"
+cp -R "$app_root/lib/." "$preview_dir/lib/"
+cp "$app_root/pubspec.yaml" "$app_root/pubspec.lock" "$preview_dir/"
+cd "$preview_dir"
+flutter pub get --enforce-lockfile
+flutter run --debug -d chrome --dart-define=WORKOUT_DEV_URL=http://127.0.0.1:8765
+```
