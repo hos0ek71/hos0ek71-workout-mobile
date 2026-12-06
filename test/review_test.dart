@@ -106,6 +106,44 @@ Future<ReviewModel> _analyzed(
 }
 
 void main() {
+  for (final entry in {
+    'gemma_mock': 'Gemma 모의 추천',
+    'gemma_live': 'Gemma 실제 추천',
+  }.entries) {
+    testWidgets('AI-04 displays ${entry.key} as its own source', (tester) async {
+      final repo = _Repo()
+        ..reply = (_, _) async => {
+          ..._analysis,
+          'source': 'model',
+          'recommendation': {
+            'source': entry.key,
+            'status': 'no_change',
+            'error_code': null,
+          },
+          'candidates': [],
+        };
+      await tester.pumpWidget(
+        MaterialApp(home: Scaffold(body: ReviewScreen(repository: repo))),
+      );
+      await tester.pumpAndSettle();
+      final goal = find.byWidgetPredicate(
+        (w) => w is DropdownButton<String> && w.value == null,
+      );
+      await tester.ensureVisible(goal);
+      await tester.tap(goal);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('근육 발달').last);
+      await tester.pumpAndSettle();
+      final analyze = find.text('분석하기');
+      await tester.ensureVisible(analyze);
+      await tester.tap(analyze);
+      await tester.pumpAndSettle();
+      expect(find.textContaining(entry.value), findsOneWidget);
+      expect(find.text('선택한 변경 미리보기'), findsNothing);
+      expect(repo.calls.where((c) => c.path.endsWith('/confirm')), isEmpty);
+    });
+  }
+
   test('goal, priority, verified plan and weekly schedule reach Python; selection begins empty', () async {
     final repo = _Repo();
     final model = await _analyzed(repo);
