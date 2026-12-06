@@ -61,6 +61,20 @@ jobs:
           kotlin.compiler.execution.strategy=in-process
           GRADLE
 
+      - name: Verify pinned Linux emulator runtime and dependencies
+        if: runner.os == 'Linux'
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libpulse0
+          # Google's stable emulator archive and its published SHA-256.
+          archive="$RUNNER_TEMP/emulator-linux_x64-13610412.zip"
+          curl --fail --location --retry 2 https://dl.google.com/android/repository/emulator-linux_x64-13610412.zip -o "$archive"
+          echo "2fe2b56fe93ce75e1d478a40162131381d911c355efeaedb54dd1e0d0897a5cf  $archive" | sha256sum --check
+          unzip -q "$archive" -d "$RUNNER_TEMP/pinned-sdk"
+          emulator_bin="$RUNNER_TEMP/pinned-sdk/emulator/emulator"
+          "$emulator_bin" -version
+
       - name: Build Android debug APK
         if: runner.os == 'Linux'
         run: |
@@ -98,13 +112,7 @@ jobs:
           sudo setfacl -m "u:$(id -un):rw" /dev/kvm
           image='system-images;android-30;default;x86_64'
           sdkmanager --sdk_root="$ANDROID_HOME" "$image"
-          # Google's stable emulator archive and its published SHA-256.
-          archive="$RUNNER_TEMP/emulator-linux_x64-13610412.zip"
-          curl --fail --location --retry 2 https://dl.google.com/android/repository/emulator-linux_x64-13610412.zip -o "$archive"
-          echo "2fe2b56fe93ce75e1d478a40162131381d911c355efeaedb54dd1e0d0897a5cf  $archive" | sha256sum --check
-          unzip -q "$archive" -d "$RUNNER_TEMP/pinned-sdk"
           emulator_bin="$RUNNER_TEMP/pinned-sdk/emulator/emulator"
-          "$emulator_bin" -version
           echo no | avdmanager create avd --force --name workout_ci --path "$ANDROID_AVD_HOME/workout_ci.avd" --package "$image" --device pixel_2
           python3 - <<'PYTHON'
           import os
