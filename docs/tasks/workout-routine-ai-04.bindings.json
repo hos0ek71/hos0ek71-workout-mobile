@@ -1,0 +1,294 @@
+{
+  "cases": {
+    "TC-01": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_routine_review_analysis.py::test_muscle_sets_days_periods_and_program_scope",
+        "assertion": ""
+      },
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_routine_review_analysis.py::test_graph_joins_once_after_all_six_nodes_independent_of_completion_order",
+        "assertion": ""
+      }
+    ],
+    "TC-02": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_routine_ai04_contract.py::test_goal_projection",
+        "assertion": "AI04_GOAL"
+      }
+    ],
+    "TC-03": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_routine_ai04_contract.py::test_generates_novel_change",
+        "assertion": "AI04_NOVEL"
+      }
+    ],
+    "TC-04": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_routine_ai04_contract.py::test_alternative_rest",
+        "assertion": "AI04_REST"
+      }
+    ],
+    "TC-05": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_routine_ai04_contract.py::test_goal_specific_science",
+        "assertion": "AI04_SCIENCE"
+      }
+    ],
+    "TC-06": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_routine_ai04_contract.py::test_falsified_evidence[fact]",
+        "assertion": "AI04_FACT"
+      },
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_routine_ai04_contract.py::test_falsified_evidence[study]",
+        "assertion": "AI04_FACT"
+      },
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_routine_ai04_contract.py::test_falsified_evidence[value]",
+        "assertion": "AI04_FACT"
+      },
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_routine_ai04_contract.py::test_falsified_evidence[unit]",
+        "assertion": "AI04_FACT"
+      }
+    ],
+    "TC-07": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_routine_ai04_contract.py::test_insufficient_history",
+        "assertion": "AI04_INSUFFICIENT"
+      }
+    ],
+    "TC-08": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_routine_review_holdout.py::test_drop_in_reps_on_first_heavier_session_is_adaptation_not_regression",
+        "assertion": ""
+      }
+    ],
+    "TC-09": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_routine_review_holdout.py::test_strong_evidence_on_one_machine_does_not_set_the_target_for_the_other",
+        "assertion": ""
+      },
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_routine_review_analysis.py::test_equipment_progress_is_isolated_and_ineligible_history_stays_out_of_recommendations",
+        "assertion": ""
+      }
+    ],
+    "TC-10": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_routine_ai04_contract.py::test_rejects_invalid_changes[target]",
+        "assertion": "AI04_INVALID"
+      },
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_routine_ai04_contract.py::test_rejects_invalid_changes[sets]",
+        "assertion": "AI04_INVALID"
+      },
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_routine_ai04_contract.py::test_rejects_invalid_changes[reps]",
+        "assertion": "AI04_INVALID"
+      },
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_routine_ai04_contract.py::test_rejects_invalid_changes[bool]",
+        "assertion": "AI04_INVALID"
+      },
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_routine_ai04_contract.py::test_rejects_invalid_changes[position]",
+        "assertion": "AI04_INVALID"
+      },
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_routine_ai04_contract.py::test_rejects_invalid_changes[kind]",
+        "assertion": "AI04_INVALID"
+      },
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_routine_ai04_contract.py::test_rejects_invalid_changes[duplicate]",
+        "assertion": "AI04_INVALID"
+      },
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_routine_ai04_contract.py::test_rejects_invalid_changes[conflict]",
+        "assertion": "AI04_INVALID"
+      },
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_routine_ai04_contract.py::test_rejects_invalid_changes[dependency]",
+        "assertion": "AI04_INVALID"
+      },
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_routine_ai04_contract.py::test_rejects_invalid_changes[cycle]",
+        "assertion": "AI04_INVALID"
+      }
+    ],
+    "TC-11": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_routine_ai04_contract.py::test_gemma_mode_skips_python",
+        "assertion": "AI04_NO_PYTHON"
+      }
+    ],
+    "TC-12": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_routine_ai04_contract.py::test_python_only",
+        "assertion": "AI04_PYTHON_ONLY"
+      }
+    ],
+    "TC-13": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_routine_ai04_contract.py::test_analysis_only",
+        "assertion": "AI04_ANALYSIS_ONLY"
+      }
+    ],
+    "TC-14": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_routine_ai04_contract.py::test_conflicting_modes",
+        "assertion": "AI04_CONFLICT"
+      }
+    ],
+    "TC-15": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_routine_ai04_contract.py::test_no_change_success",
+        "assertion": "AI04_NO_CHANGE"
+      }
+    ],
+    "TC-16": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_routine_ai04_contract.py::test_model_failures[quota]",
+        "assertion": "AI04_FAILURE"
+      },
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_routine_ai04_contract.py::test_model_failures[timeout]",
+        "assertion": "AI04_FAILURE"
+      },
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_routine_ai04_contract.py::test_model_failures[truncated]",
+        "assertion": "AI04_FAILURE"
+      },
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_routine_ai04_contract.py::test_model_failures[json]",
+        "assertion": "AI04_FAILURE"
+      },
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_routine_ai04_contract.py::test_model_failures[schema]",
+        "assertion": "AI04_FAILURE"
+      },
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_routine_ai04_contract.py::test_model_failures[duplicate_key]",
+        "assertion": "AI04_FAILURE"
+      }
+    ],
+    "TC-17": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_routine_review_selection.py::test_only_selected_effects_are_previewed",
+        "assertion": ""
+      }
+    ],
+    "TC-18": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_routine_review_selection.py::test_local_analysis_and_existing_confirmation_change_only_the_selected_order",
+        "assertion": ""
+      },
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_routine_review_selection.py::test_reselection_cancels_only_prior_token_and_retries_are_idempotent",
+        "assertion": ""
+      }
+    ],
+    "TC-19": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_routine_review_selection.py::test_foreign_stale_expired_and_unknown_choices_issue_no_token",
+        "assertion": ""
+      },
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_routine_review_selection.py::test_approval_racing_cancel_has_only_one_effect",
+        "assertion": ""
+      },
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_routine_review_selection.py::test_preview_retry_rejects_changed_routine_version",
+        "assertion": ""
+      }
+    ],
+    "TC-20": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_routine_ai04_contract.py::test_only_registered_fixtures_can_call_transport",
+        "assertion": ""
+      },
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_routine_ai04_contract.py::test_personal_route_keeps_goal_and_derived_values_local",
+        "assertion": ""
+      },
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_routine_review_http.py::test_analyze_in_product_app_without_model_or_token",
+        "assertion": ""
+      },
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_routine_review_http.py::test_review_only_app_routes_without_chat_provider",
+        "assertion": ""
+      }
+    ],
+    "TC-21": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_routine_ai04_contract.py::test_server_source_envelope",
+        "assertion": "AI04_SOURCE"
+      }
+    ],
+    "TC-22": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_mcp.py::McpWorkoutTest::test_widget_contract_and_draft_recovery",
+        "assertion": ""
+      },
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_service.py::test_draft_recovery_and_conflict",
+        "assertion": ""
+      },
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_service.py::test_save_readback_and_duplicate",
+        "assertion": ""
+      }
+    ]
+  },
+  "replacements": {}
+}
