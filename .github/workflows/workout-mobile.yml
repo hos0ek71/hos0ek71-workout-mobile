@@ -45,6 +45,36 @@ jobs:
           flutter analyze --no-pub
           flutter test --no-pub --reporter expanded
 
+      - name: Reserve hosted runner storage for the Android system image
+        if: runner.os == 'Linux'
+        run: |
+          set -eu
+          # This disposable runner only uses Flutter, Java, Android and PostgreSQL.
+          sudo rm -rf -- /usr/local/lib/android/sdk/ndk/26.* /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/lib/boost /opt/hostedtoolcache/CodeQL
+          df -h "$RUNNER_TEMP"
+          free -h
+          mkdir -p "$HOME/.gradle"
+          cat >> "$HOME/.gradle/gradle.properties" <<'GRADLE'
+          org.gradle.jvmargs=-Xmx1536m -XX:MaxMetaspaceSize=512m -XX:ReservedCodeCacheSize=192m
+          org.gradle.workers.max=2
+          org.gradle.daemon=false
+          kotlin.compiler.execution.strategy=in-process
+          GRADLE
+
+      - name: Verify pinned Linux emulator runtime and dependencies
+        if: runner.os == 'Linux'
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libpulse0
+          # Google's stable emulator archive and its published SHA-256.
+          archive="$RUNNER_TEMP/emulator-linux_x64-13610412.zip"
+          curl --fail --location --retry 2 https://dl.google.com/android/repository/emulator-linux_x64-13610412.zip -o "$archive"
+          echo "2fe2b56fe93ce75e1d478a40162131381d911c355efeaedb54dd1e0d0897a5cf  $archive" | sha256sum --check
+          unzip -q "$archive" -d "$RUNNER_TEMP/pinned-sdk"
+          emulator_bin="$RUNNER_TEMP/pinned-sdk/emulator/emulator"
+          "$emulator_bin" -version
+
       - name: Build Android debug APK
         if: runner.os == 'Linux'
         run: |
@@ -54,7 +84,9 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" 'platforms;android-36' 'build-tools;36.0.0' 'ndk;28.2.13676358'
           flutter config --jdk-dir "$JAVA_HOME"
           flutter build apk --debug --no-pub
-          test -s build/app/outputs/flutter-apk/app-debug.apk
+          apk=build/app/outputs/flutter-apk/app-debug.apk
+          unzip -tq "$apk"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify "$apk"
 
       - name: Build iOS debug app for simulator
         if: runner.os == 'macOS'
@@ -78,9 +110,10 @@ jobs:
           mkdir -p "$ANDROID_AVD_HOME"
           test -c /dev/kvm
           sudo setfacl -m "u:$(id -un):rw" /dev/kvm
-          image='system-images;android-36;default;x86_64'
-          sdkmanager --sdk_root="$ANDROID_HOME" 'emulator' "$image"
-          echo no | avdmanager create avd --force --name workout_ci --path "$ANDROID_AVD_HOME/workout_ci.avd" --package "$image" --device pixel_6
+          image='system-images;android-30;default;x86_64'
+          sdkmanager --sdk_root="$ANDROID_HOME" "$image"
+          emulator_bin="$RUNNER_TEMP/pinned-sdk/emulator/emulator"
+          echo no | avdmanager create avd --force --name workout_ci --path "$ANDROID_AVD_HOME/workout_ci.avd" --package "$image" --device pixel_2
           python3 - <<'PYTHON'
           import os
           import shutil
@@ -88,7 +121,10 @@ jobs:
 
           registry = Path(os.environ["ANDROID_AVD_HOME"])
           image_dir = (registry / "workout_ci.avd").resolve(strict=True)
-          assert (image_dir / "config.ini").is_file(), image_dir
+          config = image_dir / "config.ini"
+          settings = {"hw.lcd.width": "720", "hw.lcd.height": "1280", "hw.lcd.density": "320"}
+          lines = [line for line in config.read_text().splitlines() if line.partition("=")[0].strip() not in settings]
+          config.write_text("\n".join(lines + [f"{k}={v}" for k, v in settings.items()]) + "\n")
           descriptor = registry / "workout_ci.ini"
 
           # SDK and emulator releases use different XDG defaults for the AVD registry.
@@ -110,8 +146,8 @@ jobs:
           else:
               raise SystemExit(f"Missing registry descriptor for {image_dir} in {roots}")
           PYTHON
-          "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx workout_ci
-          "$ANDROID_HOME/emulator/emulator" -avd workout_ci -port 5554 -accel on -no-window -no-audio -no-boot-anim -no-snapshot -gpu software < /dev/null > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          "$emulator_bin" -list-avds | grep -Fx workout_ci
+          nohup setsid --wait "$emulator_bin" -avd workout_ci -port 5554 -accel on -no-window -no-audio -no-boot-anim -no-snapshot -cores 2 -memory 1536 -feature -Vulkan -gpu swiftshader_indirect < /dev/null > "$RUNNER_TEMP/emulator.log" 2>&1 &
           emulator_pid=$!
           device=emulator-5554
           for attempt in {1..120}; do
@@ -157,7 +193,7 @@ jobs:
             sudo apt-get install -y postgresql libpq-dev
           fi
           python -m venv "$RUNNER_TEMP/workout-venv"
-          "$RUNNER_TEMP/workout-venv/bin/python" -m pip install --require-hashes -r python/workout/requirements.txt -r python/workout/requirements-test.txt
+          "$RUNNER_TEMP/workout-venv/bin/python" -m pip install --require-hashes -r workout-mcp/requirements.txt -r workout-mcp/requirements-test.txt
 
       - name: Test adapter and run Flutter integration test on device
         run: |
@@ -178,25 +214,52 @@ jobs:
             sleep 1
           done
           jq -e '.synthetic == true and .review == true and .chat == "synthetic"' "$RUNNER_TEMP/status.json"
+          read_plan() {
+            curl -fsS -H 'Content-Type: application/json' -d '{"name":"get_routine","arguments":{"routine":"PUSH A"}}' http://127.0.0.1:8765/api/tool |
+              jq -e '.structuredContent | {date, exercise: .exercises[0]}'
+          }
+          read_plan > "$RUNNER_TEMP/before.json"
+          device_args=(--dart-define=WORKOUT_DEV_URL=http://127.0.0.1:8765)
           if [[ "$RUNNER_OS" == Linux ]]; then
             adb -s "$WORKOUT_TEST_DEVICE" reverse tcp:8765 tcp:8765
-            # Exercise the same loopback route the Dart client will use on the device.
-            printf 'GET /dev/status HTTP/1.0\r\nHost: 127.0.0.1:8765\r\n\r\n' |
-              adb -s "$WORKOUT_TEST_DEVICE" shell toybox nc -w 8 127.0.0.1 8765 > "$RUNNER_TEMP/device-status.http"
-            tr -d '\r' < "$RUNNER_TEMP/device-status.http" | sed '1,/^$/d' | jq -e '.synthetic == true and .review == true and .chat == "synthetic"'
             adb -s "$WORKOUT_TEST_DEVICE" logcat -c
+            adb -s "$WORKOUT_TEST_DEVICE" logcat -v brief 'flutter:I' 'AndroidRuntime:E' '*:S' > "$RUNNER_TEMP/device-app.log" 2>&1 &
+            device_args+=(--no-enable-impeller)
           fi
-          flutter test --no-pub --reporter expanded -d "$WORKOUT_TEST_DEVICE" --dart-define=WORKOUT_DEV_URL=http://127.0.0.1:8765 integration_test/workout_flow_test.dart
+          flutter test --no-pub --reporter expanded -d "$WORKOUT_TEST_DEVICE" "${device_args[@]}" integration_test/workout_flow_test.dart
+
+          read_plan > "$RUNNER_TEMP/after.json"
+          jq -en --slurpfile before "$RUNNER_TEMP/before.json" --slurpfile after "$RUNNER_TEMP/after.json" \
+              --arg sha "$GITHUB_SHA" --arg os "$RUNNER_OS" --argjson run "$GITHUB_RUN_ID" --argjson attempt "$GITHUB_RUN_ATTEMPT" '
+            $before[0] as $b | $after[0] as $a |
+            ($b.exercise.goal | map(.reps | tonumber)) as $reps |
+            if ($b.date | type) == "string" and $b.date == $a.date and
+              $b.exercise.history.date != $a.date and $a.exercise.history.date == $a.date and
+              $b.exercise.name == $a.exercise.name and ($reps | length) > 0 and $a.exercise.history.reps == $reps
+            then {head:$sha,os:$os,run_id:$run,attempt:$attempt,prior_history_today:false,confirmed:true,verified_sets:($reps | length)}
+            else error("native confirmation read-back mismatch") end' > "$RUNNER_TEMP/native-result.json"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: native-${{ runner.os }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/native-result.json
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Inspect unsuccessful Android device test
         if: failure() && runner.os == 'Linux' && env.WORKOUT_TEST_DEVICE != ''
         run: |
           adb_bin="$ANDROID_HOME/platform-tools/adb"
-          "$adb_bin" devices -l
-          "$adb_bin" -s "$WORKOUT_TEST_DEVICE" shell dumpsys activity exit-info dev.workout.mobile | head -80
-          "$adb_bin" -s "$WORKOUT_TEST_DEVICE" logcat -d -t 2500 'AndroidRuntime:E' 'ActivityManager:I' 'lmkd:I' 'flutter:I' '*:S' | tail -150
+          df -h "$RUNNER_TEMP"
+          free -h
+          tail -40 "$RUNNER_TEMP/device-app.log" || true
+          sudo journalctl -k -b --no-pager | grep -Ei 'out of memory|killed process|oom-kill' | tail -12 || true
           tail -50 "$RUNNER_TEMP/emulator.log"
           tail -50 "$RUNNER_TEMP/workout-adapter.log" || true
+          timeout 10 "$adb_bin" devices -l
+          timeout 10 "$adb_bin" -s "$WORKOUT_TEST_DEVICE" get-state || exit 0
+          timeout 15 "$adb_bin" -s "$WORKOUT_TEST_DEVICE" shell dumpsys activity exit-info dev.workout.mobile | head -80 || true
+          timeout 15 "$adb_bin" -s "$WORKOUT_TEST_DEVICE" logcat -d -t 2500 'AndroidRuntime:E' 'ActivityManager:I' 'lmkd:I' 'flutter:I' '*:S' | tail -150
 
       - name: Stop Android emulator
         if: always() && runner.os == 'Linux' && env.WORKOUT_TEST_DEVICE != ''

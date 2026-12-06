@@ -21,14 +21,15 @@ from starlette.concurrency import run_in_threadpool
 from starlette.middleware.cors import CORSMiddleware
 
 # Share the actual domain implementation; keep this adapter outside the product app.
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'python' / 'workout'))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'workout-mcp'))
 from backend.agent_engine import AgentEngine, MAX_MESSAGE, REQUEST_SECONDS
-from backend.agent_routes import ERROR_STATUS, MAX_BODY, agent_error, read_object
+from backend.agent_routes import ERROR_STATUS, agent_error, read_object
 from backend.agent_tools import ToolExecutor
 from backend.neon_service import NeonWorkoutService
-from backend.postgres_store import PostgresWorkoutStore
+from .store import SyntheticStore
 from backend.routine_review_routes import Analyze, Preview, ReviewRequest, Selection
 from backend.routine_review_service import ReviewError, RoutineReviewService
+from backend.web import MAX_BODY
 from backend.workbook import Blocked
 
 from .cluster import disposable_postgres
@@ -62,7 +63,7 @@ def make_app(*, review=False, chat=False):
     @asynccontextmanager
     async def lifespan(api):
         with disposable_postgres() as dsn:
-            service = NeonWorkoutService(PostgresWorkoutStore(dsn))
+            service = NeonWorkoutService(SyntheticStore(dsn))
             service.store.initialize()
             with synthetic_actor():
                 seed(service)

@@ -1,0 +1,158 @@
+{
+  "status": "RED",
+  "task": "workout-consolidation",
+  "task_id": "WO-CONSOLIDATE-01",
+  "base": "5bbc99f15dbf9e942d856201d38fa2f0c85367da",
+  "spec": "76ff5242f7d29805760c589ad99db9162c6e929c",
+  "tests": "581a2b50333f4c108916dc486b26ec38af2b2ce6",
+  "head": "581a2b50333f4c108916dc486b26ec38af2b2ce6",
+  "requirements": [
+    {
+      "id": "AC-1",
+      "description": "개발 어댑터가 공통 Python을 로드하고 원래 운동 지표·여섯 축 계산 결과를 유지한다."
+    },
+    {
+      "id": "AC-2",
+      "description": "개발 DB·공개 입력 정책과 PostgreSQL owner별 초안 전이를 보존한다."
+    },
+    {
+      "id": "AC-3",
+      "description": "서브테스트를 개별 관찰하고 실제 실패와 정상을 구분한다."
+    }
+  ],
+  "mapping": {
+    "TC-1": [
+      "AC-1"
+    ],
+    "TC-2": [
+      "AC-1"
+    ],
+    "TC-3": [
+      "AC-2"
+    ],
+    "TC-4": [
+      "AC-2"
+    ],
+    "TC-5": [
+      "AC-2"
+    ],
+    "TC-6": [
+      "AC-1",
+      "AC-2"
+    ],
+    "TC-7": [
+      "AC-3"
+    ]
+  },
+  "test_files": [
+    "dev-harness/tests/fixtures/consolidation_reference_observer.py",
+    "dev-harness/tests/test_consolidation_observer.py",
+    "workout-mcp/tests/compatibility_roundtrip.py",
+    "workout-mcp/tests/test_consolidation_contract.py"
+  ],
+  "cases": {
+    "TC-1": [
+      {
+        "node": "workout-mcp/tests/test_consolidation_contract.py::test_mobile_loads_the_single_server_domain",
+        "red": "RED",
+        "assertion": "WO_SINGLE_DOMAIN"
+      }
+    ],
+    "TC-2": [
+      {
+        "node": "workout-mcp/tests/test_consolidation_contract.py::test_mixed_weight_goal_and_history_use_distinct_wire_types",
+        "red": "BASELINE_PASS",
+        "assertion": ""
+      }
+    ],
+    "TC-3": [
+      {
+        "node": "workout-mcp/tests/test_consolidation_contract.py::test_development_cluster_rejects_inherited_routing",
+        "red": "BASELINE_PASS",
+        "assertion": ""
+      }
+    ],
+    "TC-4": [
+      {
+        "node": "workout-mcp/tests/test_consolidation_contract.py::test_private_chat_does_not_consult_provider_or_executor",
+        "red": "BASELINE_PASS",
+        "assertion": ""
+      }
+    ],
+    "TC-5": [
+      {
+        "node": "workout-mcp/tests/test_consolidation_contract.py::test_same_revision_retry_and_owner_isolation_in_postgres",
+        "red": "BASELINE_PASS",
+        "assertion": ""
+      }
+    ],
+    "TC-6": [
+      {
+        "node": "workout-mcp/tests/test_consolidation_contract.py::test_local_review_computes_six_axes_with_no_history",
+        "red": "BASELINE_PASS",
+        "assertion": ""
+      }
+    ],
+    "TC-7": [
+      {
+        "node": "dev-harness/tests/test_consolidation_observer.py::test_subtest_evidence_tracks_success_and_failure",
+        "red": "RED",
+        "assertion": "WO_SUBTEST_OBSERVATION"
+      }
+    ]
+  },
+  "runs": [
+    {
+      "id": "634d0bc687944bcd93db8c14547e1464",
+      "sha": "581a2b50333f4c108916dc486b26ec38af2b2ce6",
+      "profile": "harness_self",
+      "python": "3.12.13",
+      "platform": "darwin",
+      "collection": false,
+      "exit_code": 1,
+      "status": "FAIL",
+      "collected": [
+        "dev-harness/tests/test_consolidation_observer.py::test_subtest_evidence_tracks_success_and_failure"
+      ],
+      "outcomes": {
+        "dev-harness/tests/test_consolidation_observer.py::test_subtest_evidence_tracks_success_and_failure": "RED"
+      },
+      "matched_assertions": {
+        "dev-harness/tests/test_consolidation_observer.py::test_subtest_evidence_tracks_success_and_failure": "WO_SUBTEST_OBSERVATION"
+      },
+      "junit_cases": 1
+    },
+    {
+      "id": "9ad685b696d144cab44ab1d930477d83",
+      "sha": "581a2b50333f4c108916dc486b26ec38af2b2ce6",
+      "profile": "workout",
+      "python": "3.12.13",
+      "platform": "darwin",
+      "collection": false,
+      "exit_code": 1,
+      "status": "FAIL",
+      "collected": [
+        "workout-mcp/tests/test_consolidation_contract.py::test_development_cluster_rejects_inherited_routing",
+        "workout-mcp/tests/test_consolidation_contract.py::test_local_review_computes_six_axes_with_no_history",
+        "workout-mcp/tests/test_consolidation_contract.py::test_mixed_weight_goal_and_history_use_distinct_wire_types",
+        "workout-mcp/tests/test_consolidation_contract.py::test_mobile_loads_the_single_server_domain",
+        "workout-mcp/tests/test_consolidation_contract.py::test_private_chat_does_not_consult_provider_or_executor",
+        "workout-mcp/tests/test_consolidation_contract.py::test_same_revision_retry_and_owner_isolation_in_postgres"
+      ],
+      "outcomes": {
+        "workout-mcp/tests/test_consolidation_contract.py::test_development_cluster_rejects_inherited_routing": "PASS",
+        "workout-mcp/tests/test_consolidation_contract.py::test_local_review_computes_six_axes_with_no_history": "PASS",
+        "workout-mcp/tests/test_consolidation_contract.py::test_mixed_weight_goal_and_history_use_distinct_wire_types": "PASS",
+        "workout-mcp/tests/test_consolidation_contract.py::test_mobile_loads_the_single_server_domain": "RED",
+        "workout-mcp/tests/test_consolidation_contract.py::test_private_chat_does_not_consult_provider_or_executor": "PASS",
+        "workout-mcp/tests/test_consolidation_contract.py::test_same_revision_retry_and_owner_isolation_in_postgres": "PASS"
+      },
+      "matched_assertions": {
+        "workout-mcp/tests/test_consolidation_contract.py::test_mobile_loads_the_single_server_domain": "WO_SINGLE_DOMAIN"
+      },
+      "junit_cases": 6
+    }
+  ],
+  "missing": [],
+  "security": "verify in Repository security workflow"
+}

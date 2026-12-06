@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:workout_mobile/core/workout_repository.dart';
+import 'package:workout_mobile/features/workout/workout_screen.dart';
 import 'package:workout_mobile/main.dart';
 
 void main() {
@@ -20,6 +21,8 @@ void main() {
     final repository = LocalWorkoutRepository(base: endpoint, client: client);
     final status = await repository.get('/dev/status');
     expect(status['synthetic'], isTrue);
+    expect(status['review'], isTrue);
+    expect(status['chat'], 'synthetic');
     final choice = await repository.tool('open_workout');
     final plan = await repository.tool('get_routine', {'routine': 'PUSH A'});
     final today = choice['date'];
@@ -41,17 +44,42 @@ void main() {
     await tester.tap(checkbox);
     await tester.pumpAndSettle();
 
-    Future<void> press(String label) async {
-      final button = find.widgetWithText(FilledButton, label);
-      await tester.scrollUntilVisible(
-        button,
-        350,
-        scrollable: find.byType(Scrollable).first,
-        maxScrolls: 120,
+    final editor = find.byType(WorkoutScreen);
+    final list = find.descendant(of: editor, matching: find.byType(ListView));
+    Future<void> waitForEditor() async {
+      final blocker = find.ancestor(
+        of: list,
+        matching: find.byWidgetPredicate(
+          (w) => w is AbsorbPointer && w.absorbing,
+        ),
       );
-      await tester.ensureVisible(button);
-      await tester.tap(button);
+      final deadline = DateTime.now().add(const Duration(seconds: 20));
+      await tester.pump();
+      while (blocker.evaluate().isNotEmpty &&
+          DateTime.now().isBefore(deadline)) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(blocker, findsNothing, reason: '운동 요청이 완료되어야 합니다.');
+    }
+
+    Future<void> press(String label) async {
+      await waitForEditor();
+      final button = find.widgetWithText(FilledButton, label);
+      if (button.evaluate().isEmpty) {
+        await tester.scrollUntilVisible(
+          button,
+          350,
+          scrollable: find
+              .descendant(of: list, matching: find.byType(Scrollable))
+              .first,
+          maxScrolls: 120,
+        );
+      }
+      await Scrollable.ensureVisible(tester.element(button), alignment: 0.5);
       await tester.pumpAndSettle();
+      expect(button.hitTestable(), findsOneWidget, reason: label);
+      await tester.tap(button.hitTestable());
+      await waitForEditor();
     }
 
     await press('저장 검증 및 미리보기');
@@ -60,6 +88,10 @@ void main() {
     await press('확인 · 운동 기록 저장');
     final after = await repository.tool('get_routine', {'routine': 'PUSH A'});
     expect(after['exercises'].first['history']['date'], today);
+    final expectedReps = (plan['exercises'].first['goal'] as List)
+        .map((s) => int.parse(s['reps'] as String))
+        .toList();
+    expect(after['exercises'].first['history']['reps'], expectedReps);
     await tester.tap(find.text('진행'));
     await tester.pumpAndSettle();
     expect(find.text(exercise), findsWidgets);

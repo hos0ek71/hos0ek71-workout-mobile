@@ -1,0 +1,214 @@
+{
+  "schema_version": 1,
+  "task_id": "WO-CONSOLIDATE-01",
+  "spec_path": "docs/tasks/workout-consolidation.md",
+  "base_sha": "5bbc99f15dbf9e942d856201d38fa2f0c85367da",
+  "requirements": [
+    {
+      "id": "AC-1",
+      "description": "개발 어댑터가 공통 Python을 로드하고 원래 운동 지표·여섯 축 계산 결과를 유지한다."
+    },
+    {
+      "id": "AC-2",
+      "description": "개발 DB·공개 입력 정책과 PostgreSQL owner별 초안 전이를 보존한다."
+    },
+    {
+      "id": "AC-3",
+      "description": "서브테스트를 개별 관찰하고 실제 실패와 정상을 구분한다."
+    }
+  ],
+  "categories": {
+    "normal": {
+      "applicability": "applicable",
+      "reason": "세 플랫폼의 조회·저장·승인 경로"
+    },
+    "boundary": {
+      "applicability": "applicable",
+      "reason": "날짜·비교 표본·기한·화면 크기 경계"
+    },
+    "data_quality": {
+      "applicability": "applicable",
+      "reason": "미기재 값, 서로 다른 기구, 불완전한 기록"
+    },
+    "invalid_input": {
+      "applicability": "applicable",
+      "reason": "허용 목록·버전·잘못된 요청·검증 입력"
+    },
+    "authorization": {
+      "applicability": "applicable",
+      "reason": "issuer+subject 및 토큰 목적·기능 활성 상태"
+    },
+    "state_transition": {
+      "applicability": "applicable",
+      "reason": "초안→미리보기→승인·취소·복원"
+    },
+    "idempotency": {
+      "applicability": "applicable",
+      "reason": "응답 유실 뒤 동일 저장·적용 재전송"
+    },
+    "concurrency": {
+      "applicability": "applicable",
+      "reason": "같은 revision, 동시에 승인·취소"
+    },
+    "failure_recovery": {
+      "applicability": "applicable",
+      "reason": "모델/DB·CI 장애, 전환·복구"
+    },
+    "feature_isolation": {
+      "applicability": "applicable",
+      "reason": "개발·운영/웹·MCP·모바일/기능 경계"
+    },
+    "regression": {
+      "applicability": "applicable",
+      "reason": "양쪽 회귀·누적 finding·분모 보존"
+    },
+    "external_services": {
+      "applicability": "applicable",
+      "reason": "Clerk·Vercel·GitHub·모델 경계를 모의/메타데이터로 검증, 실제 변경은 별도 승인"
+    }
+  },
+  "test_cases": [
+    {
+      "id": "TC-1",
+      "requirements": [
+        "AC-1"
+      ],
+      "categories": [
+        "normal",
+        "feature_isolation",
+        "regression"
+      ],
+      "type": "integration",
+      "precondition": "새 인터프리터에서 개발 앱 정상 조립",
+      "input": "dev.server.make_app, 4개 도메인 모듈",
+      "action": "실제 import한 파일을 canonical 위치와 비교",
+      "expected": "네 모듈은 모두 workout-mcp/backend 파일이며 기존 python/workout/backend 제품 사본이 없다",
+      "side_effects": "제품 DB·모델 접속 0",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-2",
+      "requirements": [
+        "AC-1"
+      ],
+      "categories": [
+        "normal",
+        "data_quality",
+        "boundary"
+      ],
+      "type": "integration",
+      "precondition": "합성 3세트 40/42.5/42.5 kg",
+      "input": "9,8,7회와 목표 3세트 6~12회",
+      "action": "서버의 이력·goal·progress 동시 계산",
+      "expected": "혼합 중량 대표값 null, 정수 반복 이력, 문자열 목표 10/9/7, 총반복 24",
+      "side_effects": "쓰기 0",
+      "required": true,
+      "red_expectation": "baseline_protection"
+    },
+    {
+      "id": "TC-3",
+      "requirements": [
+        "AC-2"
+      ],
+      "categories": [
+        "invalid_input",
+        "feature_isolation",
+        "external_services"
+      ],
+      "type": "security",
+      "precondition": "외부 DB 자격이 없는 격리 실행",
+      "input": "상속 PGSERVICE 테스트 값",
+      "action": "개발용 임시 PostgreSQL 시작 시도",
+      "expected": "PG 설정 거부, 클러스터 진입 0",
+      "side_effects": "DB 연결 0",
+      "required": true,
+      "red_expectation": "baseline_protection"
+    },
+    {
+      "id": "TC-4",
+      "requirements": [
+        "AC-2"
+      ],
+      "categories": [
+        "invalid_input",
+        "authorization",
+        "external_services"
+      ],
+      "type": "security",
+      "precondition": "공개 문구 판독과 모의 공급자",
+      "input": "합성 비공개 문구",
+      "action": "AgentEngine.chat 호출",
+      "expected": "needs_clarification, 공급자와 실행기 호출 0",
+      "side_effects": "외부 전송·저장·승인 0",
+      "required": true,
+      "red_expectation": "baseline_protection"
+    },
+    {
+      "id": "TC-5",
+      "requirements": [
+        "AC-2"
+      ],
+      "categories": [
+        "state_transition",
+        "concurrency",
+        "idempotency",
+        "failure_recovery",
+        "authorization"
+      ],
+      "type": "integration",
+      "precondition": "실행자가 만든 일회용 loopback PostgreSQL",
+      "input": "같은 subject/다른 issuer, 같은 revision의 동일 요청과 다른 요청",
+      "action": "실제 SQL에 첫 저장·재전송·충돌·다른 계정 조회",
+      "expected": "같은 요청 v1 복구, 충돌로 변경 0, 두 번째 계정 v0",
+      "side_effects": "첫 사용자에게만 합성 초안 한 건",
+      "required": true,
+      "red_expectation": "baseline_protection"
+    },
+    {
+      "id": "TC-6",
+      "requirements": [
+        "AC-1",
+        "AC-2"
+      ],
+      "categories": [
+        "data_quality",
+        "boundary",
+        "regression"
+      ],
+      "type": "integration",
+      "precondition": "합성 주간 계획, 확인 기록 없음",
+      "input": "유지 목표와 한 종목 루틴",
+      "action": "Python/LangGraph analyze 호출",
+      "expected": "6개 서로 다른 축과 로컬 결과, 수행 변경 후보 0",
+      "side_effects": "외부 모델 호출과 적용 0",
+      "required": true,
+      "red_expectation": "baseline_protection"
+    },
+    {
+      "id": "TC-7",
+      "requirements": [
+        "AC-3"
+      ],
+      "categories": [
+        "normal",
+        "failure_recovery",
+        "regression"
+      ],
+      "type": "integration",
+      "precondition": "pytest 원본 관찰기 고정 대조본. 통합 뒤에는 대상 관찰기",
+      "input": "각기 두 subTest가 있는 실제 성공/실패 unittest 프로세스",
+      "action": "종료코드와 부모·하위 결과/식별자를 비교",
+      "expected": "두 독립 사례 ID, 성공 2건 또는 성공/실패 각 1건, 재실행 ID 안정",
+      "side_effects": "임시 합성 파일만 생성",
+      "required": true,
+      "red_expectation": "new_behavior"
+    }
+  ],
+  "regression_suites": [
+    "harness_self",
+    "workout",
+    "security",
+    "documents"
+  ]
+}

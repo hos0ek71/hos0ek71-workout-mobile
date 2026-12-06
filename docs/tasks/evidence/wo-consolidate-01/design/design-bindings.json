@@ -1,0 +1,67 @@
+{
+  "cases": {
+    "TC-6": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_oauth.py::OAuthTokenTest::test_accepts_only_signed_current_tokens_for_the_workout_resource",
+        "assertion": ""
+      },
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_web.py::SessionTokenVerifierTest::test_rejects_other_origins_issuers_and_stale_tokens",
+        "assertion": ""
+      }
+    ],
+    "TC-8": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_service.py::test_draft_recovery_and_conflict",
+        "assertion": ""
+      }
+    ],
+    "TC-9": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_service.py::test_save_readback_and_duplicate",
+        "assertion": ""
+      },
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_service.py::test_stale_preview",
+        "assertion": ""
+      }
+    ],
+    "TC-10": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_routine_review_selection.py::test_reselection_cancels_only_prior_token_and_retries_are_idempotent",
+        "assertion": ""
+      }
+    ],
+    "TC-11": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_progress.py::ProgressStatusTest::test_decline_needs_six_sessions_and_two_low_ones",
+        "assertion": ""
+      },
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_routine_review_analysis.py::test_coverage_includes_every_configured_exercise_and_machine",
+        "assertion": ""
+      }
+    ],
+    "TC-12": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_agent.py::EngineTests::test_fails_closed_before_sending_private_or_unknown_input",
+        "assertion": ""
+      },
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_agent_tool_structure.py::test_retained_a_rejects_incomplete_comparison_and_wrong_change",
+        "assertion": ""
+      }
+    ]
+  },
+  "replacements": {}
+}

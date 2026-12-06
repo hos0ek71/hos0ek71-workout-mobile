@@ -12,7 +12,7 @@ from backend.service import today
 
 class FixturePlanner:
     def __init__(self):
-        directory = Path(__file__).resolve().parents[1] / 'python' / 'workout' / 'fixtures'
+        directory = Path(__file__).resolve().parents[1] / 'docs/tasks/evidence/wo-agent-01'
         self.plans = {message: calls for file in ('cases.json', 'holdout.json')
                       for _, _, message, calls in json.loads((directory / file).read_text(encoding='utf-8'))}
 

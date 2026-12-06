@@ -1,0 +1,54 @@
+{
+  "cases": {
+    "TC-1": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_consolidation_contract.py::test_mobile_loads_the_single_server_domain",
+        "assertion": "WO_SINGLE_DOMAIN"
+      }
+    ],
+    "TC-2": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_consolidation_contract.py::test_mixed_weight_goal_and_history_use_distinct_wire_types",
+        "assertion": ""
+      }
+    ],
+    "TC-3": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_consolidation_contract.py::test_development_cluster_rejects_inherited_routing",
+        "assertion": ""
+      }
+    ],
+    "TC-4": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_consolidation_contract.py::test_private_chat_does_not_consult_provider_or_executor",
+        "assertion": ""
+      }
+    ],
+    "TC-5": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_consolidation_contract.py::test_same_revision_retry_and_owner_isolation_in_postgres",
+        "assertion": ""
+      }
+    ],
+    "TC-6": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_consolidation_contract.py::test_local_review_computes_six_axes_with_no_history",
+        "assertion": ""
+      }
+    ],
+    "TC-7": [
+      {
+        "profile": "harness_self",
+        "node": "dev-harness/tests/test_consolidation_observer.py::test_subtest_evidence_tracks_success_and_failure",
+        "assertion": "WO_SUBTEST_OBSERVATION"
+      }
+    ]
+  },
+  "replacements": {}
+}
