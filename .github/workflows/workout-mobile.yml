@@ -188,20 +188,12 @@ jobs:
             sleep 1
           done
           jq -e '.synthetic == true and .review == true and .chat == "synthetic"' "$RUNNER_TEMP/status.json"
-          if [[ "$RUNNER_OS" == Linux ]]; then
-            adb -s "$WORKOUT_TEST_DEVICE" reverse tcp:8765 tcp:8765
-            # Exercise the same loopback route the Dart client will use on the device.
-            printf 'GET /dev/status HTTP/1.0\r\nHost: 127.0.0.1:8765\r\n\r\n' |
-              adb -s "$WORKOUT_TEST_DEVICE" shell toybox nc -w 8 127.0.0.1 8765 > "$RUNNER_TEMP/device-status.http"
-            tr -d '\r' < "$RUNNER_TEMP/device-status.http" | sed '1,/^$/d' | jq -e '.synthetic == true and .review == true and .chat == "synthetic"'
-            adb -s "$WORKOUT_TEST_DEVICE" logcat -c
-          fi
           read_plan() {
             curl -fsS -H 'Content-Type: application/json' -d '{"name":"get_routine","arguments":{"routine":"PUSH A"}}' http://127.0.0.1:8765/api/tool |
               jq -e '.structuredContent | {date, exercise: .exercises[0]}'
           }
           read_plan > "$RUNNER_TEMP/before.json"
-          flutter test --no-pub --reporter expanded -d "$WORKOUT_TEST_DEVICE" --dart-define=WORKOUT_DEV_URL=http://127.0.0.1:8765 integration_test/workout_flow_test.dart
+          flutter test --no-pub --reporter expanded -d "$WORKOUT_TEST_DEVICE" integration_test/workout_flow_test.dart
 
           read_plan > "$RUNNER_TEMP/after.json"
           jq -en --slurpfile before "$RUNNER_TEMP/before.json" --slurpfile after "$RUNNER_TEMP/after.json" \

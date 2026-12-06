@@ -21,6 +21,8 @@ void main() {
     final repository = LocalWorkoutRepository(base: endpoint, client: client);
     final status = await repository.get('/dev/status');
     expect(status['synthetic'], isTrue);
+    expect(status['review'], isTrue);
+    expect(status['chat'], 'synthetic');
     final choice = await repository.tool('open_workout');
     final plan = await repository.tool('get_routine', {'routine': 'PUSH A'});
     final today = choice['date'];

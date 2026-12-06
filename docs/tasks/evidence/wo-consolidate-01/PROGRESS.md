@@ -26,3 +26,5 @@ B3-1의 오프라인 진단은 과거 검증기의 실제 행 번호를 검사�
 Android의 첫 실행은 APK 서명 확인을 통과한 뒤 호스팅 러너의 여유 공간이 0 MB가 되어 API 36 시스템 이미지 설치에서 종료됐다. 기기 테스트 전에 일회용 Linux 러너의 미사용 SDK 공간을 확보하도록 수정했다. [Android 첫 실행](https://github.com/hos0ek71/hos0ek71-workout-mobile/actions/runs/47656752799)
 
 대상 저장소의 .gitignore만 수정해도 원본의 구직 프로젝트 전용 workflow를 요구하던 문제는 새 회귀에서 실패한 뒤 수정했다. 기본 보안·하네스 검사는 그대로 요구한다. 원본 Workout 72개 경로 모두 존재하고 목표 도구 정의 참조를 통합한 agent_public.py를 제외한 71개는 원본 blob과 일치한다. 대상 기준 129개 중 python/workout 밖에서 제거된 경로는 0개다. 공통 지침·이관 문서의 상대 파일 링크 검사에서 누락된 경로는 0개였다.
+
+Android 공간 확보 후 에뮬레이터 부팅, APK 검사 및 어댑터 11개가 통과했다. 앱을 시작하기 전 toybox nc 보조 점검에서 빈 HTTP 본문이 jq로 전달되어 종료 코드 4가 발생했다. 기기 내 Flutter HTTP 클라이언트로 합성 상태·review·chat을 모두 검증하고, 앱과 같은 기본 주소(Android 10.0.2.2, iOS 127.0.0.1)로 저장 흐름을 실행한다. 호스트는 별도로 같은 확정 기록을 재조회한다. [Android 보조 점검 재현](https://github.com/hos0ek71/hos0ek71-workout-mobile/actions/runs/47657659112)
