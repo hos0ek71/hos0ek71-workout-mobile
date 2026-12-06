@@ -2,7 +2,6 @@
 import copy
 import json
 import os
-from pathlib import Path
 import subprocess
 import sys
 
@@ -88,3 +87,30 @@ def test_flutter_artifact_retains_replayable_events_and_exit(tmp_path, exit_code
         else:
             assert any(event["type"] == "error" for event in run["events"])
     assert "redacted-log-marker" not in body and str(tmp_path) not in body
+
+
+@pytest.mark.parametrize("fault", ["none", "truncated", "summary", "attempt", "observer", "same-id"])
+def test_flutter_review_checks_remote_processes(monkeypatch, fault):
+    import review_gate as gate
+
+    assert hasattr(gate, "verified_flutter"), "review must replay the authenticated Flutter artifact"
+    base, head = "b" * 40, "a" * 40
+    case = "test/a_test.dart::saves a draft"
+    record = dict(reference=base, candidate=head, baseline=[case], completed=[case],
+                  ci_run_id="31", ci_run_attempt="2", policy_sha=base,
+                  runs={role: dict(id=role, sha=sha, events=events(), exit_code=0, stream_complete=True)
+                        for role, sha in (("reference", base), ("candidate", head))})
+    if fault == "truncated":
+        record["runs"]["candidate"]["events"].pop()
+    if fault == "summary":
+        record["completed"] = []
+    if fault == "attempt":
+        record["ci_run_attempt"] = "1"
+    if fault == "observer":
+        record["policy_sha"] = head
+    if fault == "same-id":
+        record["runs"]["candidate"]["id"] = "reference"
+    meta = dict(id=77, run_id=31, attempt=2, digest="fixture")
+    monkeypatch.setattr(gate, "artifact_record", lambda *args: (record, meta))
+    found = gate.verified_flutter({"id": 31, "run_attempt": 2}, base, head, base)
+    assert found == (meta if fault == "none" else None)
