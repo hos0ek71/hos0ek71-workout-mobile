@@ -365,7 +365,7 @@ def required_workflows(paths):
         workflows["flutter.yml"] = ["Flutter retained cases"]
     if any(
         p.startswith(("job-serch/", "plugins/chatgpt-job-search/"))
-        or p in {".gitignore", ".github/workflows/job-search-mcp-test.yml"}
+        or p == ".github/workflows/job-search-mcp-test.yml"
         for p in paths
     ):
         workflows["job-search-mcp-test.yml"] = ["test"]

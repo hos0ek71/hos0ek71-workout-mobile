@@ -33,3 +33,9 @@ def test_evidence_hides_host_shaped_parameters():
     gate = api("test_gate", 7)
     label = "example.invalid"
     assert label not in gate.safe_node("tests/test_preview.py::test_host[" + label + "]")
+
+
+def test_workout_ignore_file_uses_workout_repository_checks():
+    gate = api("test_gate", 7)
+    workflows = gate.required_workflows([".gitignore"])
+    assert set(workflows) == {"dev-gate.yml", "security.yml"}
