@@ -1,0 +1,119 @@
+{
+  "schema_version": 1,
+  "task_id": "WO-TEST-REVIEW-01",
+  "spec_path": "docs/tasks/workout-test-intent-review.md",
+  "base_sha": "70925990f5e9a7a5137017ec10a271aa95beff0c",
+  "requirements": [
+    {
+      "id": "AC-1",
+      "description": "댓글 없이 합의 사례를 구현한 테스트 이력을 재현하고 필수 계약 누락을 구별한다."
+    }
+  ],
+  "categories": {
+    "normal": {
+      "applicability": "applicable",
+      "reason": "합성 Git 이력으로 경로 판정을 검증한다."
+    },
+    "boundary": {
+      "applicability": "not_applicable",
+      "reason": "제품 런타임과 데이터 변경이 없는 실행 대상 선정 작업이다."
+    },
+    "data_quality": {
+      "applicability": "not_applicable",
+      "reason": "제품 런타임과 데이터 변경이 없는 실행 대상 선정 작업이다."
+    },
+    "invalid_input": {
+      "applicability": "applicable",
+      "reason": "합성 Git 이력으로 경로 판정을 검증한다."
+    },
+    "authorization": {
+      "applicability": "not_applicable",
+      "reason": "제품 런타임과 데이터 변경이 없는 실행 대상 선정 작업이다."
+    },
+    "state_transition": {
+      "applicability": "not_applicable",
+      "reason": "제품 런타임과 데이터 변경이 없는 실행 대상 선정 작업이다."
+    },
+    "idempotency": {
+      "applicability": "not_applicable",
+      "reason": "제품 런타임과 데이터 변경이 없는 실행 대상 선정 작업이다."
+    },
+    "concurrency": {
+      "applicability": "not_applicable",
+      "reason": "제품 런타임과 데이터 변경이 없는 실행 대상 선정 작업이다."
+    },
+    "failure_recovery": {
+      "applicability": "not_applicable",
+      "reason": "제품 런타임과 데이터 변경이 없는 실행 대상 선정 작업이다."
+    },
+    "feature_isolation": {
+      "applicability": "applicable",
+      "reason": "합성 Git 이력으로 경로 판정을 검증한다."
+    },
+    "regression": {
+      "applicability": "not_applicable",
+      "reason": "제품 런타임과 데이터 변경이 없는 실행 대상 선정 작업이다."
+    },
+    "external_services": {
+      "applicability": "not_applicable",
+      "reason": "제품 런타임과 데이터 변경이 없는 실행 대상 선정 작업이다."
+    }
+  },
+  "test_cases": [
+    {
+      "id": "TC-1",
+      "requirements": [
+        "AC-1"
+      ],
+      "categories": [
+        "normal"
+      ],
+      "type": "integration",
+      "precondition": "합성 Git 저장소와 PR 메타데이터",
+      "input": "기능 명세, 직후 테스트, 구현 커밋",
+      "action": "실제 ci_plan.plan 호출",
+      "expected": "Git에서 최초 명세와 테스트 SHA를 찾아 재실행 대상으로 반환",
+      "side_effects": "PR 댓글 작성 및 제품 데이터 변경 0",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-2",
+      "requirements": [
+        "AC-1"
+      ],
+      "categories": [
+        "feature_isolation"
+      ],
+      "type": "integration",
+      "precondition": "합성 Git 저장소와 PR 메타데이터",
+      "input": "의존성 파일만 변경한 PR",
+      "action": "실제 ci_plan.plan 호출",
+      "expected": "기능 계약만 해당 없음으로 표시하며 기존 모듈·보안 검사를 유지",
+      "side_effects": "PR 댓글 작성 및 제품 데이터 변경 0",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-3",
+      "requirements": [
+        "AC-1"
+      ],
+      "categories": [
+        "invalid_input"
+      ],
+      "type": "integration",
+      "precondition": "합성 Git 저장소와 PR 메타데이터",
+      "input": "의존성 파일과 제품 코드가 함께 변경된 PR",
+      "action": "실제 ci_plan.plan 호출",
+      "expected": "누락된 기능 테스트 계약을 표시하며 검증 중단",
+      "side_effects": "PR 댓글 작성 및 제품 데이터 변경 0",
+      "required": true,
+      "red_expectation": "new_behavior"
+    }
+  ],
+  "regression_suites": [
+    "harness_self",
+    "documents"
+  ]
+}

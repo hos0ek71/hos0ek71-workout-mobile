@@ -26,48 +26,48 @@ jobs:
           test "$merge" = "$GITHUB_SHA" && test "$candidate" = "$HEAD_SHA" && test -z "$extra" || exit 1
           git -C source merge-base --is-ancestor "$BASE_SHA" "$integration"
           echo "INTEGRATION_BASE=$integration" >> "$GITHUB_ENV"
-      - name: Select policy and pinned contract
+      - name: Select the feature contract from Git history
         id: plan
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
           mkdir policy image
-          lock_rev="$INTEGRATION_BASE"
-          if git -C source cat-file -e "$INTEGRATION_BASE:dev-harness/ci_plan.py" 2>/dev/null; then
-            git -C source archive "$INTEGRATION_BASE" dev-harness | tar -x -C policy
-            python -I -c 'import sys,runpy; sys.path.insert(0,"policy/dev-harness"); runpy.run_path("policy/dev-harness/ci_plan.py",run_name="__main__")' source "$PR_NUMBER" "$BASE_SHA" "$HEAD_SHA" "$INTEGRATION_BASE" > plan.json
-          else
-            test "$PR_NUMBER" = 2 && test "$BASE_SHA" = 5bbc99f15dbf9e942d856201d38fa2f0c85367da
-            echo 'BOOTSTRAP — compare this runner to the frozen source in independent review.' >> "$GITHUB_STEP_SUMMARY"
-            approved='dh-spec-v1 workout-consolidation 76ff5242f7d29805760c589ad99db9162c6e929c 581a2b50333f4c108916dc486b26ec38af2b2ce6'
-            gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments?per_page=100" |
-              jq -e --arg pin "$approved" 'any(.[][]; .author_association == "OWNER" and .body == $pin)' >/dev/null
-            read -r _ task spec tests <<< "$approved"
+          git -C source archive "$INTEGRATION_BASE" dev-harness | tar -x -C policy
+          # One-time transition from the comment-based planner. Keep the executor and
+          # dependencies from base and scope this replay to the exact migration tests.
+          planner=$(git -C source rev-parse "$INTEGRATION_BASE:dev-harness/ci_plan.py")
+          if [[ "$planner" = 4a90cf97ffb9f391001dcbe4354b4ae32b08c06f ]]; then
+            base=70925990f5e9a7a5137017ec10a271aa95beff0c
+            spec=e489ff9afa7715b7b41cd8bf509de8e4f0e4d69e
+            tests=4316593b6352f5f94a51e1c92f5ff629caa040b6
+            manifests=$(git -C source diff --no-renames --diff-filter=A --name-only "$base...$HEAD_SHA" -- ':(top,glob)docs/tasks/*.tests.json')
+            if [[ "$PR_NUMBER" != 9 || "$manifests" != docs/tasks/workout-test-intent-review.tests.json ]]; then
+              echo 'NEEDS_VERIFICATION: this migration replay applies only to PR 9 and its single new contract.' >&2
+              exit 1
+            fi
+            git -C source merge-base --is-ancestor "$base" "$INTEGRATION_BASE"
             git -C source merge-base --is-ancestor "$tests" "$HEAD_SHA"
-            git -C source archive "$HEAD_SHA" dev-harness | tar -x -C policy
-            jq -n --arg task "$task" --arg base "$BASE_SHA" --arg head "$HEAD_SHA" --arg spec "$spec" --arg tests "$tests" '{task:$task,base:$base,head:$head,spec:$spec,tests:$tests}' > plan.json
-            lock_rev="$HEAD_SHA"
+            jq -n --arg base "$base" --arg spec "$spec" --arg tests "$tests" --arg head "$HEAD_SHA" \
+              '{task:"workout-test-intent-review", $base, $spec, $tests, $head}' > plan.json
+            echo 'Migration replay uses the existing base validator. Review the planner change independently.' >> "$GITHUB_STEP_SUMMARY"
+          else
+            python -I -c 'import sys,runpy; sys.path.insert(0,"policy/dev-harness"); runpy.run_path("policy/dev-harness/ci_plan.py",run_name="__main__")' source "$PR_NUMBER" "$BASE_SHA" "$HEAD_SHA" "$INTEGRATION_BASE" > plan.json
           fi
-          if jq -e '.legacy == true' plan.json >/dev/null; then
-            echo 'legacy=true' >> "$GITHUB_OUTPUT"
-            echo 'NOT_APPLICABLE: PR predates the harness. Existing CI jobs retain their own scope.' >> "$GITHUB_STEP_SUMMARY"
+          if jq -e '.legacy == true or .maintenance == true' plan.json >/dev/null; then
+            echo 'replay=false' >> "$GITHUB_OUTPUT"
+            jq -r 'if .legacy then "Existing PR predates the harness." else "Documentation or dependency-only change." end' plan.json >> "$GITHUB_STEP_SUMMARY"
+            echo 'Feature-contract replay is not applicable. See the separate product and security checks.' >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          echo 'legacy=false' >> "$GITHUB_OUTPUT"
+          echo 'replay=true' >> "$GITHUB_OUTPUT"
+          jq -r '"Feature-contract replay: \(.task), spec \(.spec), initial tests \(.tests). Test intent is assessed during final PR review."' plan.json >> "$GITHUB_STEP_SUMMARY"
           for file in workout-mcp/requirements-test.txt workout-mcp/requirements.txt; do
             dest="image/${file//\//_}"
-            git -C source show "$lock_rev:$file" > "$dest"
+            git -C source show "$INTEGRATION_BASE:$file" > "$dest"
           done
-          if [[ "$lock_rev" != "$INTEGRATION_BASE" ]]; then
-            (cd image && sha256sum -c <<'LOCKS'
-          fb7513b21f4d7e98cd51f77d49ed7176fa39f300c75418a51397c95f018dcbd6  workout-mcp_requirements.txt
-          06ff5cd953fae5dc50c603c6c3ac58a4be8240228b1e66c0033e7d35ee0acaf8  workout-mcp_requirements-test.txt
-          LOCKS
-            )
-          fi
       - name: Prepare tools from base dependencies
-        if: steps.plan.outputs.legacy == 'false'
+        if: steps.plan.outputs.replay == 'true'
         run: |
           set -eu
           cat > image/Dockerfile <<'DOCKER'
@@ -89,7 +89,7 @@ jobs:
           fi
           docker build -q -t dh-offline image
       - name: Replay tests in disposable offline container
-        if: steps.plan.outputs.legacy == 'false'
+        if: steps.plan.outputs.replay == 'true'
         run: |
           set -eu
           set +e
@@ -108,7 +108,7 @@ jobs:
           jq '{status, cases: (.cases // {} | length), runs: [.runs[]? | {id,exit_code,status,profile,count:(.collected|length)}]}' "$RUNNER_TEMP/dh-result.json"
           exit "$rc"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always() && steps.plan.outputs.legacy == 'false'
+        if: always() && steps.plan.outputs.replay == 'true'
         with:
           name: dh-validation-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/dh-result.json

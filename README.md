@@ -96,4 +96,4 @@ flutter run --debug -d chrome --dart-define=WORKOUT_DEV_URL=http://127.0.0.1:876
 
 새 ChatGPT/Codex 세션은 [AGENTS.md](AGENTS.md)에서 시작한다. [개발 워크플로우](docs/DEVELOPMENT_WORKFLOW.md)는 기능·테스트 논의부터 한 번의 구현 승인과 최종 독립 리뷰까지의 절차다. [역할과 책임](docs/AGENT_ROLES.md) · [작업 명세 양식](docs/tasks/TEMPLATE.md) · [Codex 프롬프트 양식](docs/CODEX_PROMPT_TEMPLATE.md) · [테스트 정책](docs/TEST_POLICY.md) · [리뷰 정책](docs/REVIEW_POLICY.md) · [Development Harness 실행](dev-harness/README.md).
 
-자동 검증기는 실제 승인 핀·테스트·CI 증거를 검사한다. 문서만 읽거나 테스트가 녹색인 것만으로 사용자의 병합 권한 또는 독립 리뷰가 생기지는 않는다.
+자동 검증기는 Git 이력에서 최초 명세와 테스트를 찾고 실행 결과를 검사한다. 최종 독립 리뷰에서 합의한 기능과 테스트 본문을 대조한다. 문서만 읽거나 테스트가 녹색인 것만으로 사용자의 병합 권한 또는 독립 리뷰가 생기지는 않는다.

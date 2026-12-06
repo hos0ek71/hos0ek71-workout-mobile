@@ -2,6 +2,8 @@
 import copy
 import json
 import os
+from pathlib import Path
+import shutil
 import subprocess
 import sys
 
@@ -74,9 +76,12 @@ def test_flutter_artifact_retains_replayable_events_and_exit(tmp_path, exit_code
     flutter.write_text('#!/bin/sh\nif [ "$1" = test ]; then cat events; exit "$(cat exit-code)"; fi\n')
     flutter.chmod(0o755)
     out = tmp_path / "result.json"
+    # Keep the Git binary already selected by the isolated runner.
+    git_dir = Path(shutil.which("git")).parent
+    tool_path = os.pathsep.join((str(tmp_path), str(git_dir), os.defpath))
     result = subprocess.run([sys.executable, str(HARNESS / "flutter_evidence.py"),
                              "--reference", str(ref), "--candidate", str(candidate), "--output", str(out)],
-                            env=dict(os.environ, PATH=str(tmp_path) + os.pathsep + os.defpath),
+                            env=dict(os.environ, PATH=tool_path),
                             capture_output=True)
     assert (result.returncode == 0) == (exit_code == 0)
     assert out.is_file()

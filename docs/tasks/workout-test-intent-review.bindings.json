@@ -1,0 +1,26 @@
+{
+  "cases": {
+    "TC-1": [
+      {
+        "profile": "harness_self",
+        "node": "dev-harness/tests/test_ci_plan.py::test_discovers_original_tests_without_comments",
+        "assertion": "DISCOVER_TESTS"
+      }
+    ],
+    "TC-2": [
+      {
+        "profile": "harness_self",
+        "node": "dev-harness/tests/test_ci_plan.py::test_dependency_only_has_no_feature_contract",
+        "assertion": "DEPENDENCY_SCOPE"
+      }
+    ],
+    "TC-3": [
+      {
+        "profile": "harness_self",
+        "node": "dev-harness/tests/test_ci_plan.py::test_product_without_contract_requires_verification",
+        "assertion": "MISSING_FEATURE_CONTRACT"
+      }
+    ]
+  },
+  "replacements": {}
+}

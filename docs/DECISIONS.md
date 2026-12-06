@@ -14,4 +14,6 @@ Flutter 루트를 유지하고 공통 서비스를 workout-mcp에 배치한 근�
 
 ## 개발 절차 보완
 
-[WO-DEV-WORKFLOW-01](tasks/workout-development-workflow.md)의 제안은 기존 개발 정책을 한 곳에서 찾도록 하고 한 기능/통합 작업의 승인 범위를 일괄 처리하는 문서 정리다. 승인 핀·테스트 우선 개발·최종 독립 리뷰·P0/P1 수정·별도 병합 승인 정책을 약화하지 않는다. 이 문서 PR의 병합 이전에는 제안으로 취급한다.
+[WO-DEV-WORKFLOW-01](tasks/workout-development-workflow.md)의 제안은 기존 개발 정책을 한 곳에서 찾도록 하고 한 기능/통합 작업의 승인 범위를 일괄 처리하는 문서 정리다. 승인 핀·테스트 우선 개발·최종 독립 리뷰·P0/P1 수정·별도 병합 승인 정책을 약화하지 않는다. 이 절차를 도입한 PR은 #8이다.
+
+후속 [WO-TEST-REVIEW-01](tasks/workout-test-intent-review.md)은 PR 댓글을 요구한 절차를 폐기한다. 사용자는 논의한 범위를 한 번 확정하고, 독립 리뷰어는 최종 PR에서 명세와 최초 테스트의 실제 검증 내용을 대조한다.
