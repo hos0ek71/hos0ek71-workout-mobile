@@ -41,6 +41,11 @@ jobs:
             base=70925990f5e9a7a5137017ec10a271aa95beff0c
             spec=e489ff9afa7715b7b41cd8bf509de8e4f0e4d69e
             tests=4316593b6352f5f94a51e1c92f5ff629caa040b6
+            manifests=$(git -C source diff --no-renames --diff-filter=A --name-only "$base...$HEAD_SHA" -- ':(top,glob)docs/tasks/*.tests.json')
+            if [[ "$PR_NUMBER" != 9 || "$manifests" != docs/tasks/workout-test-intent-review.tests.json ]]; then
+              echo 'NEEDS_VERIFICATION: this migration replay applies only to PR 9 and its single new contract.' >&2
+              exit 1
+            fi
             git -C source merge-base --is-ancestor "$base" "$INTEGRATION_BASE"
             git -C source merge-base --is-ancestor "$tests" "$HEAD_SHA"
             jq -n --arg base "$base" --arg spec "$spec" --arg tests "$tests" --arg head "$HEAD_SHA" \
