@@ -28,3 +28,5 @@ Android의 첫 실행은 APK 서명 확인을 통과한 뒤 호스팅 러너의 
 대상 저장소의 .gitignore만 수정해도 원본의 구직 프로젝트 전용 workflow를 요구하던 문제는 새 회귀에서 실패한 뒤 수정했다. 기본 보안·하네스 검사는 그대로 요구한다. 원본 Workout 72개 경로 모두 존재하고 목표 도구 정의 참조를 통합한 agent_public.py를 제외한 71개는 원본 blob과 일치한다. 대상 기준 129개 중 python/workout 밖에서 제거된 경로는 0개다. 공통 지침·이관 문서의 상대 파일 링크 검사에서 누락된 경로는 0개였다.
 
 Android 공간 확보 후 에뮬레이터 부팅, APK 검사 및 어댑터 11개가 통과했다. 앱을 시작하기 전 toybox nc 보조 점검에서 빈 HTTP 본문이 jq로 전달되어 종료 코드 4가 발생했다. 기기 내 Flutter HTTP 클라이언트로 합성 상태·review·chat을 모두 검증하고, 앱과 같은 기본 주소(Android 10.0.2.2, iOS 127.0.0.1)로 저장 흐름을 실행한다. 호스트는 별도로 같은 확정 기록을 재조회한다. [Android 보조 점검 재현](https://github.com/hos0ek71/hos0ek71-workout-mobile/actions/runs/47657659112)
+
+91ac50b의 iPhone 시뮬레이터는 완료했다. Android API 36 에뮬레이터에서는 APK 설치 및 Dart 테스트 시작 후 기기 자체가 adb 목록에서 사라졌다. 테스트 종료 코드 79를 확인한 뒤, 사라진 기기를 계속 대기하던 진단 단계만 취소했다. 메모리 부족 여부는 이 로그에서 확정할 수 없다. 같은 Android SDK 36으로 앱을 빌드하고 디버그 APK 서명을 검증한 뒤, 전용 API 30 에뮬레이터에서 같은 사용 흐름을 검증한다. 호스팅 러너에서 Gradle·에뮬레이터 메모리를 제한하고 기기 연결이 끊겨도 호스트 진단부터 남긴다. [API 36 실행 기록](https://github.com/hos0ek71/hos0ek71-workout-mobile/actions/runs/47658869603)
