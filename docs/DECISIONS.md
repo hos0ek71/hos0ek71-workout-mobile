@@ -6,8 +6,12 @@
 |---|---|---|
 | DEC-04 | 적용 · Workout 브라우저와 MCP는 계정별 PostgreSQL 서비스를 공유한다. | 같은 발급자와 사용자로 같은 owner를 계산한다. 초안 revision과 확인 토큰은 중복 저장 및 버전 충돌을 제어한다. [Workout 설계](../workout-mcp/README.md) · [PR #7](https://github.com/hos0ek71/my_skiils_private/pull/7) |
 | DEC-06 | 적용 · 기본 PR 검사와 공개 전 이력 심화 검사를 분리한다. | Git Index와 작업 트리를 각각 확인하고 전체 이력·라이선스의 공개 판단을 따로 기록한다. 서비스 의존성은 해시 잠금 파일로 설치한다. [PR #18](https://github.com/hos0ek71/my_skiils_private/pull/18) |
-| DEC-07 | 이번 변경 · 루트 `AGENTS.md`와 작업 명세를 두 AI 환경의 진입점으로 사용한다. | 작업 기준 SHA, 승인된 명세와 리뷰 대상 SHA를 맞추면 컨텍스트 차이를 찾을 수 있다. 기존 하위 지침과 모듈 문서는 위임 대상으로 유지한다. [공통 컨텍스트 사용법](../README.md#ai-공통-개발-컨텍스트) · [작업 명세](https://github.com/hos0ek71/my_skills/blob/e234ddcead98c3fa4c068074f992e6ccf3b6d2e9/docs/tasks/shared-agent-context.md) |
+| DEC-07 | 적용 · 루트 `AGENTS.md`와 작업 명세를 두 AI 환경의 진입점으로 사용한다. | 작업 기준 SHA, 승인된 명세와 리뷰 대상 SHA를 맞추면 컨텍스트 차이를 찾을 수 있다. 기존 하위 지침과 모듈 문서는 위임 대상으로 유지한다. [공통 컨텍스트 사용법](../README.md#ai-공통-개발-컨텍스트) · [작업 명세](https://github.com/hos0ek71/my_skills/blob/e234ddcead98c3fa4c068074f992e6ccf3b6d2e9/docs/tasks/shared-agent-context.md) |
 
 결정의 이유나 변경 시점을 확인할 수 없는 경우 확인할 자료와 미검증 범위를 적는다. 이미 동작하는 코드를 바꾸는 결정은 해당 작업 명세의 영향 범위와 회귀 테스트에 연결한다.
 
 Flutter 루트를 유지하고 공통 서비스를 workout-mcp에 배치한 근거는 [WO-CONSOLIDATE-01](tasks/workout-consolidation.md)에 있다.
+
+## 개발 절차 보완
+
+[WO-DEV-WORKFLOW-01](tasks/workout-development-workflow.md)의 제안은 기존 개발 정책을 한 곳에서 찾도록 하고 한 기능/통합 작업의 승인 범위를 일괄 처리하는 문서 정리다. 승인 핀·테스트 우선 개발·최종 독립 리뷰·P0/P1 수정·별도 병합 승인 정책을 약화하지 않는다. 이 문서 PR의 병합 이전에는 제안으로 취급한다.

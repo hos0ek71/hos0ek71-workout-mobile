@@ -40,14 +40,14 @@ PR의 결함 원장을 누적 관리한다. 각 결함은 안정 ID, 최초 검�
 
 재검토는 해결된 결함의 동일 재현, 수정 영향 범위, 누락된 필수 검증, 새 HEAD의 CI와 기존 계약을 확인한다. 새로운 확인된 P0/P1은 차단한다. 합격 기준이 충족되면 종료하며 P2/P3 또는 승인 외 요구사항으로 반복 차단하지 않는다.
 
-사용자 승인·독립 리뷰·CI 실제 증거는 구현자의 편집 가능한 보고서와 구분한다. 현재는 문서 절차이며 [DH-01](tasks/dev-harness-foundation.md)의 자동 실행기·병합 보호는 구현과 별도 승인 후 적용한다.
+사용자 승인·독립 리뷰·CI 실제 증거는 구현자의 편집 가능한 보고서와 구분한다. [Development Harness](../dev-harness/README.md)는 통합 PR에서 도입됐다. 실제 필수 체크·브랜치 보호가 설정되어 있는지는 별도 확인한다. 자동화된 검사 결과가 독립 리뷰나 사용자 병합 승인을 대신하지 않는다.
 
 ## ChatGPT 웹에서 리뷰 시작
 
 GitHub 앱을 사용할 수 있는 대화에서는 권한이 있는 저장소와 커밋을 지정한다. 지정한 버전의 파일·차이를 확인할 수 없으면 검토자가 읽을 수 있도록 같은 SHA에서 뽑은 공통 문서, 하위 지침, 승인된 작업 명세와 변경 파일·테스트 증거를 전달한다. 전달 전에 개인정보, 인증정보, 운영 데이터와 과거 민감한 삭제 줄을 가린다. [ChatGPT의 GitHub 접근 범위](https://help.openai.com/en/articles/11145903-connecting-github-to-chatgpt)
 
 ```text
-저장소 hos0ek71/my_skills · 기준 SHA <BASE> · 명세 확정 SHA <SPEC> · 검토 HEAD <HEAD>
+저장소 hos0ek71/hos0ek71-workout-mobile · 기준 SHA <BASE> · 명세 확정 SHA <SPEC> · 검토 HEAD <HEAD>
 AGENTS.md, 관련 하위 지침, docs/REQUIREMENTS.md, docs/ARCHITECTURE.md,
 docs/DECISIONS.md, docs/REVIEW_POLICY.md, <작업 명세 경로>를 먼저 읽어 줘.
 확인 가능한 파일과 SHA를 적고, 승인된 완료 기준에 변경과 증거를 대조해 줘.

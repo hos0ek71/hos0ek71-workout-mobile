@@ -13,7 +13,7 @@
 | INV-05 | 승인된 범위에서 구현하고 새 유료 API 의존성을 추가하지 않는다. |
 | INV-06 | 개인정보, 실제 운영 식별자, 인증정보와 원본 사용자 자료를 공유 컨텍스트·PR·검증 출력에서 제외한다. |
 
-## Workout MCP
+## Workout 공통 서비스
 
 | ID | 동작과 유지할 조건 |
 |---|---|
@@ -26,3 +26,7 @@
 ## 검증 기준
 
 Python 전체, 인증, 계정 격리 및 브라우저는 일회용 PostgreSQL과 Chromium에서 검증한다. 모바일 어댑터는 자체 Unix 소켓 클러스터에서 실행한다. Flutter는 정적 분석, 단위·위젯 사례별 비교, Android·iOS 빌드 및 합성 기기 저장·재조회를 검증한다. 보안 검사는 `./scripts/security-check.sh`와 `python -m unittest discover -s security`를 사용한다. 명령·수용 기준은 [통합 명세](tasks/workout-consolidation.md)와 [승인된 관문](tasks/evidence/wo-consolidate-01/acceptance.json)에 있다.
+
+## 현재 플랫폼 적용 범위
+
+기존 INV/WO 식별자와 계약은 보존한다. Run, HTML, Notion 등 이전 저장소의 다른 프로젝트 자료를 이 저장소의 신규 제품 기능으로 해석하지 않는다. [통합 명세](tasks/workout-consolidation.md)에서 승인된 공통 서비스는 웹앱·MCP 및 Flutter 합성 개발 어댑터가 재사용한다. Flutter는 현재 디버그 전용이며 공개 모바일 인증·영구 데이터 정책은 별도 설계 대상이다. 운영 진입점에 합성 인증·임시 DB 우회 경로를 노출하지 않는다. 개인 루틴 점검의 Python/LangGraph 결과와 사용자의 명시적 선택·미리보기·승인 계약을 유지하고, Gemma의 실제 합성 실험 및 개인 지표 외부 전송은 별도의 승인 범위다. [루틴 점검 명세](tasks/workout-routine-review.md) · [후속 계획](../BACKLOG.md).
