@@ -72,3 +72,18 @@ flutter build ios --simulator --debug --no-codesign --no-pub
 
 - [기능 대응표와 테스트 계약](docs/PORTING.md)
 - [검증 결과와 남은 항목](docs/PROGRESS.md)
+
+### 브라우저에서 화면 확인
+
+합성 어댑터를 실행한 상태에서 저장소 루트의 앱과 잠금 파일을 임시 Web 프로젝트에 복사한다. Flutter 앱을 디버그 모드로 실행하며 새 Web 프로젝트는 임시 디렉터리에만 둔다.
+
+```sh
+app_root="$PWD"
+preview_dir=$(mktemp -d)
+flutter create --platforms=web --project-name workout_mobile --no-pub "$preview_dir"
+cp -R "$app_root/lib/." "$preview_dir/lib/"
+cp "$app_root/pubspec.yaml" "$app_root/pubspec.lock" "$preview_dir/"
+cd "$preview_dir"
+flutter pub get --enforce-lockfile
+flutter run --debug -d chrome --dart-define=WORKOUT_DEV_URL=http://127.0.0.1:8765
+```

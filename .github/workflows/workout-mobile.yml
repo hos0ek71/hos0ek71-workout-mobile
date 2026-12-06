@@ -73,6 +73,8 @@ jobs:
           export ANDROID_USER_HOME="$RUNNER_TEMP/workout-android"
           export ANDROID_EMULATOR_HOME="$ANDROID_USER_HOME"
           export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          printf '%s\n' "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          printf '%s\n' "ANDROID_USER_HOME=$ANDROID_USER_HOME" "ANDROID_EMULATOR_HOME=$ANDROID_EMULATOR_HOME" "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
           mkdir -p "$ANDROID_AVD_HOME"
           test -c /dev/kvm
           sudo setfacl -m "u:$(id -un):rw" /dev/kvm
@@ -123,8 +125,11 @@ jobs:
             sleep 3
           done
           test "$(adb -s "$device" shell getprop sys.boot_completed | tr -d '\r')" = 1
-          adb -s "$device" shell input keyevent 82
-          adb -s "$device" reverse tcp:8765 tcp:8765
+          adb -s "$device" shell input keyevent KEYCODE_WAKEUP
+          adb -s "$device" shell wm dismiss-keyguard
+          for setting in window_animation_scale transition_animation_scale animator_duration_scale; do
+            adb -s "$device" shell settings put global "$setting" 0
+          done
           echo "WORKOUT_TEST_DEVICE=$device" >> "$GITHUB_ENV"
 
       - name: Boot available iPhone simulator
@@ -173,8 +178,30 @@ jobs:
             sleep 1
           done
           jq -e '.synthetic == true and .review == true and .chat == "synthetic"' "$RUNNER_TEMP/status.json"
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            adb -s "$WORKOUT_TEST_DEVICE" reverse tcp:8765 tcp:8765
+            # Exercise the same loopback route the Dart client will use on the device.
+            printf 'GET /dev/status HTTP/1.0\r\nHost: 127.0.0.1:8765\r\n\r\n' |
+              adb -s "$WORKOUT_TEST_DEVICE" shell toybox nc -w 8 127.0.0.1 8765 > "$RUNNER_TEMP/device-status.http"
+            tr -d '\r' < "$RUNNER_TEMP/device-status.http" | sed '1,/^$/d' | jq -e '.synthetic == true and .review == true and .chat == "synthetic"'
+            adb -s "$WORKOUT_TEST_DEVICE" logcat -c
+          fi
           flutter test --no-pub --reporter expanded -d "$WORKOUT_TEST_DEVICE" --dart-define=WORKOUT_DEV_URL=http://127.0.0.1:8765 integration_test/workout_flow_test.dart
+
+      - name: Inspect unsuccessful Android device test
+        if: failure() && runner.os == 'Linux' && env.WORKOUT_TEST_DEVICE != ''
+        run: |
+          adb_bin="$ANDROID_HOME/platform-tools/adb"
+          "$adb_bin" devices -l
+          "$adb_bin" -s "$WORKOUT_TEST_DEVICE" shell dumpsys activity exit-info dev.workout.mobile | head -80
+          "$adb_bin" -s "$WORKOUT_TEST_DEVICE" logcat -d -t 2500 'AndroidRuntime:E' 'ActivityManager:I' 'lmkd:I' 'flutter:I' '*:S' | tail -150
+          tail -50 "$RUNNER_TEMP/emulator.log"
+          tail -50 "$RUNNER_TEMP/workout-adapter.log" || true
 
       - name: Stop Android emulator
         if: always() && runner.os == 'Linux' && env.WORKOUT_TEST_DEVICE != ''
-        run: adb -s "$WORKOUT_TEST_DEVICE" emu kill
+        run: |
+          adb_bin="$ANDROID_HOME/platform-tools/adb"
+          if "$adb_bin" -s "$WORKOUT_TEST_DEVICE" get-state >/dev/null 2>&1; then
+            "$adb_bin" -s "$WORKOUT_TEST_DEVICE" emu kill
+          fi

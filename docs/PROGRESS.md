@@ -29,3 +29,13 @@
 브라우저 실행은 동일한 `lib/`와 `integration_test/`를 임시 Web 호스트에서 빌드하여 검증했다. Chromium·ChromeDriver 156.0.8078.79에서 실제 합성 서버에 기록 1건을 확정하는 통합 테스트 1개가 통과했고, Python 응답에서 반복수 `[13, 12, 11]`을 다시 읽었다. 320×568과 375×812 두 화면에서 실행 오류와 레이아웃 오류는 0건이었다. 브라우저 테스트가 사용한 것은 Chromium이며 iOS 시뮬레이터 및 Android 에뮬레이터의 기기 실행 결과는 별도 검증 대상이다.
 
 독립 후보의 파일 129개에 대한 Gitleaks 디렉터리 검사에서 탐지 건수는 0이었다. 비교에 사용한 예전 PR의 iOS CI에서는 `d342b9f`에서 시뮬레이터용 앱 빌드 단계가 성공했다. 이 빌드는 원본 저장소에서 실행됐다. [원본 CI 실행](https://github.com/hos0ek71/my_skills/actions/runs/47622825187/job/145997520318)
+
+### 독립 커밋 검증
+
+독립 기능 커밋 `a4d778b114caa091c46667a535ba3a170a53bbf0`을 `git clone --no-local`로 빈 디렉터리에 복제했다. 추적 파일 129개로 `flutter pub get --enforce-lockfile`, `flutter analyze --no-pub`(문제 0건), `flutter test --no-pub --reporter expanded`(24개 통과), `python -m dev.test_suite`(98개 및 하위 테스트 8개 통과), `git fsck --full`, `git diff --check origin/main...HEAD`를 통과했다.
+
+원본 Python Development Harness의 verify-green은 pytest 종료 코드 0, 314개 통과에도 수집기가 unittest 하위 테스트를 불완전하다고 판정해 INCOMPLETE였다. 독립 저장소에서 Android 디버그 APK를 빌드하고 서명을 검사했다. 이 Linux에서는 /dev/kvm, macOS 및 Xcode를 사용할 수 없어 Android 에뮬레이터와 iOS 시뮬레이터의 독립 커밋 테스트는 미검증이다.
+
+원본 후보의 Android CI는 에뮬레이터 부팅과 APK 설치 뒤 통합 테스트 종료 전에 연결이 끝났다. 로그에서 원인을 특정할 수 없었다. 독립 저장소의 수동 워크플로에는 기기에서 합성 서버 상태를 확인하는 단계, 실패 시 기기 로그 수집, 후속 단계의 adb 경로를 추가했다. 독립 커밋의 네이티브 기기 통합 결과는 후속 실행에서 확인해야 한다. [원본 Android 실행](https://github.com/hos0ek71/my_skills/actions/runs/47622825187/job/145997520110)
+
+같은 독립 커밋의 새 복제본에서도 Android 디버그 APK를 다시 빌드했다. ZIP 무결성 및 `apksigner verify`에 성공했고 패키지 `dev.workout.mobile`, 대상 API 36, 실행 액티비티 `dev.workout.mobile.MainActivity`를 확인했다. README의 임시 Web 호스트 절차로 만든 디버그 Web 빌드도 성공했다. 수동 기기 워크플로의 정적 검사는 actionlint를 통과했다.
