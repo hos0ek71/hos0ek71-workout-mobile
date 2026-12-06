@@ -211,12 +211,12 @@ jobs:
               jq -e '.structuredContent | {date, exercise: .exercises[0]}'
           }
           read_plan > "$RUNNER_TEMP/before.json"
-          device_args=()
+          device_args=(--dart-define=WORKOUT_DEV_URL=http://127.0.0.1:8765)
           if [[ "$RUNNER_OS" == Linux ]]; then
             adb -s "$WORKOUT_TEST_DEVICE" reverse tcp:8765 tcp:8765
             adb -s "$WORKOUT_TEST_DEVICE" logcat -c
             adb -s "$WORKOUT_TEST_DEVICE" logcat -v brief 'flutter:I' 'AndroidRuntime:E' '*:S' > "$RUNNER_TEMP/device-app.log" 2>&1 &
-            device_args=(--no-enable-impeller --dart-define=WORKOUT_DEV_URL=http://127.0.0.1:8765)
+            device_args+=(--no-enable-impeller)
           fi
           flutter test --no-pub --reporter expanded -d "$WORKOUT_TEST_DEVICE" "${device_args[@]}" integration_test/workout_flow_test.dart
 
