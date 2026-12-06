@@ -20,6 +20,7 @@ USABLE = {'up', 'hold', 'down', 'stall', 'adapting', 'weight_up'}
 class ReviewState(TypedDict, total=False):
     snapshot: dict
     profile: dict
+    recommend: bool
     routines: dict
     selected: dict
     records: list
@@ -143,8 +144,9 @@ def progression(state):
     ignored = 0
     source = state['snapshot']
     for ex in state['selected']['exercises']:
-        series, omitted, unassignable = metrics.tracks(ex, source['routine'], state['records'],
-                                         date.fromisoformat(source['today']), source['base_version'])
+        series, omitted, unassignable = metrics.tracks(
+            ex, source['routine'], state['records'], date.fromisoformat(source['today']),
+            source['base_version'], include_comparison=not state['recommend'])
         ignored += sum(omitted.values()) + unassignable
         for item in series:
             name = ex['name'] + (f' ({item["equipment"]})' if item['equipment'] else '')
@@ -220,6 +222,8 @@ def targets(state):
         all_options = not expected or expected == {s['equipment_id'] for s in series}
         eligible = all_options and usable_target_series(series)
         comparable = comparable or eligible
+        if not state['recommend']:
+            continue
         change = target_change(ex, series, goal) if eligible else None
         if change:
             kind, old, new, reason = change
@@ -229,7 +233,8 @@ def targets(state):
         elif eligible and all(s['status'] in ('up', 'hold', 'weight_up', 'adapting')
                             or (goal == 'maintenance' and s['status'] == 'stall') for s in series):
             keep.append(f'{name} · {metrics_text(series)}. 현재 목표를 유지하고 다음 기록을 비교하세요.')
-    summary = f'{GOALS[goal]} 목표를 기준으로 현재 설정과 수행 기록을 대조해 수치 변경 후보 {len(proposals)}개를 찾았습니다.'
+    summary = (f'{GOALS[goal]} 목표를 기준으로 현재 설정과 수행 기록을 대조해 수치 변경 후보 {len(proposals)}개를 찾았습니다.'
+               if state['recommend'] else f'{GOALS[goal]} 목표와 현재 설정 및 실제 수행 자료를 함께 표시합니다.')
     result = axis('targets', 'ok' if comparable else 'insufficient', summary,
                   lines or ['선택한 루틴에 설정된 종목이 없습니다.'], {})
     result['targets']['proposals'] = proposals
@@ -256,7 +261,7 @@ def balance(state):
         summary = f'최근 기록에서 직접 세트가 가장 많은 부위는 {leaders}입니다. 종목 역할과 주간 배치를 함께 보세요.'
     lines = [summary]
     move = None
-    if priority != 'balanced':
+    if state['recommend'] and priority != 'balanced':
         exercises = state['selected']['exercises']
         for index, ex in enumerate(exercises, start=1):
             group = metrics.movement(ex['name'])
@@ -306,7 +311,8 @@ def assemble(state):
         uncertain.append('분류되지 않은 종목은 해당 부위의 집계와 균형 판단에서 제외했습니다.')
     uncertain.extend(a['summary'] for a in axes if a['status'] == 'insufficient')
     report = {'source': 'local', 'axes': axes, 'candidates': candidates,
-              'keep': state['targets']['keep'], 'uncertain': uncertain, 'advice': program_advice(state)}
+              'keep': state['targets']['keep'], 'uncertain': uncertain,
+              'advice': program_advice(state) if state['recommend'] else []}
     return {'report': report}
 
 
@@ -329,8 +335,9 @@ def _graph():
     return graph.compile()
 
 
-def analyze(snapshot, profile):
+def analyze(snapshot, profile, *, recommend=True):
     """Return only the local DTO; never persist or trace a graph containing personal records."""
     with tracing_context(enabled=False):
         graph = _graph()
-        return graph.invoke({'snapshot': snapshot, 'profile': profile}, config={'callbacks': []})['report']
+        return graph.invoke({'snapshot': snapshot, 'profile': profile, 'recommend': recommend},
+                            config={'callbacks': []})['report']

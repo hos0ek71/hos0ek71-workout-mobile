@@ -51,6 +51,12 @@ flutter pub get --enforce-lockfile
 
 3. ‘가슴 · PUSH A’에서 첫 종목의 세트를 입력하고 완료를 선택한다. ‘저장 검증 및 미리보기’에서 기록을 확인하고 ‘확인 · 운동 기록 저장’을 누른다. ‘진행’에서 저장한 기록을 볼 수 있다.
 
+### 운동과학 기반 루틴 점검을 합성 기록으로 확인하기
+
+설치 단계의 Python 가상환경에서 `python -m dev.server --review-ai04`를 실행하고 브라우저에서 `http://127.0.0.1:8765/app`을 연다. **PUSH B → 이 루틴 점검하기 → 분석하기**를 선택한다. Flutter에서는 같은 개발 서버에 연결한 후 점검 화면을 연다. 기본 사례의 ‘Gemma 모의 추천’에는 벤치프레스 계획 휴식과 종목 순서 두 가지가 표시된다. 휴식만 선택해 미리보기에서 150초 → 180초를 확인하고 승인하면 순서는 유지된다. 이는 사용 흐름을 재현하는 모의 응답이다.
+
+기본 실험 설정은 Python 추천 off, Gemma 추천 on이다. 환경변수 `WORKOUT_REVIEW_PYTHON_RECOMMENDATIONS`와 `WORKOUT_REVIEW_GEMMA_RECOMMENDATIONS`를 `on/off` 또는 `off/off`로 지정하면 각각 기존 Python 추천이나 분석만 확인할 수 있다. `--review-ai04 unknown`은 기록 부족 사례를 연다. 확정 기록이나 루틴을 편집한 뒤에는 서버를 다시 시작해 원래 합성 사례로 돌아간다. 개인 인증·운영 DB·외부 추론은 이 데모에 연결되지 않는다. [기능 명세](docs/tasks/workout-routine-ai-04.md) · [연구 출처 및 평가 기준](docs/tasks/evidence/wo-routine-ai-04/ACCEPTANCE.md)
+
 ## 검증
 
 ```sh

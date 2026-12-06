@@ -25,5 +25,6 @@ Flutter 앱은 루트의 lib 및 각 네이티브 디렉터리에 있다. [개�
 | [neon_service.py](../workout-mcp/backend/neon_service.py) · [progress.py](../workout-mcp/backend/progress.py) | 공통 운동 목표·이력·점진적 과부하·저장/루틴 검증 |
 | [routine_review_analysis.py](../workout-mcp/backend/routine_review_analysis.py) · [routine_review_service.py](../workout-mcp/backend/routine_review_service.py) | Python/LangGraph 여섯 축 분석, 근거와 후보 생성, 선택·미리보기 및 기존 승인 연결 |
 | [routine_review_synthesis.py](../workout-mcp/backend/routine_review_synthesis.py) | 이름이 정해진 합성 사례에서만 LangChain/Gemma 후보 선택·강조 축 평가. 개인 점검 HTTP 경로는 이 모듈을 사용하지 않음 |
+| [AI-04 추천](../workout-mcp/backend/routine_review_ai04.py) · [합성 개발 서버](../dev/ai04_review.py) | 등록된 합성 사례의 여섯 축·목표·문헌을 입력으로 새 추천을 생성한다. 검증된 변경을 기존 분석 ID·선택 미리보기·승인에 연결한다. 모의 UI와 별도 승인 실측의 전송 경계를 분리한다. |
 
 도메인 로직을 플랫폼별로 복제하지 않는다. 실제 모델 호출은 기본 개인 점검과 구분하며, 실제 운영/Preview 전환과 출시·모바일 인증은 별도 승인한다. 기능의 단계·평가 기준은 [작업 명세](tasks/workout-routine-review.md)와 [BACKLOG](../BACKLOG.md)를 따른다.

@@ -1,0 +1,214 @@
+[
+  {
+    "evidence_id": "SCI-ACSM-2026",
+    "topics": [
+      "volume",
+      "load",
+      "sets",
+      "repetitions",
+      "progressive_overload"
+    ],
+    "axes": [
+      "volume",
+      "progression",
+      "targets"
+    ],
+    "title": "American College of Sports Medicine Position Stand. Resistance Training Prescription for Muscle Function, Hypertrophy, and Physical Performance in Healthy Adults: An Overview of Reviews",
+    "authors": "Currier BS, D'Souza AC, Singh MAF, Lowisz CV, Rawson ES, Schoenfeld BJ, Smith-Ryan AE, Steen JP, Thomas GA, Triplett NT, Washington TA, Werner TJ, Phillips SM",
+    "year": 2026,
+    "doi": "10.1249/MSS.0000000000003897",
+    "finding": "부하와 주간 세트량의 효과는 근력·근비대 등 측정하는 결과에 따라 달랐다. 훈련을 지속하며 능력에 맞춰 부하를 조정하는 원칙을 지지한다.",
+    "study_type": "우산 고찰·ACSM 지침",
+    "evidence_level": "무작위시험을 종합한 체계적 고찰을 검토했다.",
+    "population": "건강한 성인",
+    "applicability": "목표별 주간 운동량과 비교 가능한 수행 변화가 있을 때 계획을 검토한다.",
+    "limitations": "집단 평균만으로 개인의 적정 반복수·세트 수나 정체 원인을 판정할 수 없다.",
+    "goals": [
+      "strength",
+      "hypertrophy"
+    ],
+    "kinds": [
+      "sets",
+      "reps"
+    ],
+    "verification": "PubMed 초록 (PMID 41843416)",
+    "knowledge_version": "ai04.1",
+    "url": "https://doi.org/10.1249/MSS.0000000000003897"
+  },
+  {
+    "evidence_id": "SCI-FREQ-2018",
+    "topics": [
+      "frequency",
+      "volume"
+    ],
+    "axes": [
+      "frequency",
+      "volume"
+    ],
+    "title": "Effect of Resistance Training Frequency on Gains in Muscular Strength: A Systematic Review and Meta-Analysis",
+    "authors": "Grgic J, Schoenfeld BJ, Davies TB, Lazinica B, Krieger JW, Pedisic Z",
+    "year": 2018,
+    "doi": "10.1007/s40279-018-0872-x",
+    "finding": "주간 운동량을 맞춘 연구들에서는 근력 향상에 대한 빈도 차이의 독립 효과가 뚜렷하지 않았다.",
+    "study_type": "체계적 문헌고찰·메타분석",
+    "evidence_level": "운동량 통제 여부에 따라 근력 결과를 나누어 비교했다.",
+    "population": "저항 운동 중재 연구 참여자",
+    "applicability": "운동 배치와 총량을 함께 해석한다.",
+    "limitations": "실제 기록일과 계획 세션 수는 다른 단위이며 특정 개인의 이상적인 요일 배치를 알려주지 않는다.",
+    "goals": [
+      "strength"
+    ],
+    "kinds": [],
+    "verification": "PubMed 초록 (PMID 29470825)",
+    "knowledge_version": "ai04.1",
+    "url": "https://doi.org/10.1007/s40279-018-0872-x"
+  },
+  {
+    "evidence_id": "SCI-ORDER-2021",
+    "topics": [
+      "order"
+    ],
+    "axes": [
+      "composition",
+      "balance"
+    ],
+    "title": "What influence does resistance exercise order have on muscular strength gains and muscle hypertrophy? A systematic review and meta-analysis",
+    "authors": "Nunes JP, Grgic J, Cunha PM, Ribeiro AS, Schoenfeld BJ, de Salles BF, Cyrino ES",
+    "year": 2021,
+    "doi": "10.1080/17461391.2020.1733672",
+    "finding": "먼저 배치한 종목에서 근력 향상이 큰 경향이 있었다. 종목 순서에 따른 근비대 차이는 명확하지 않았다.",
+    "study_type": "체계적 문헌고찰·메타분석",
+    "evidence_level": "장기 종목 순서 중재를 종합했다.",
+    "population": "저항 운동 프로그램 참여자",
+    "applicability": "사용자의 우선 부위를 고려하여 동일 루틴의 계획 순서를 논의한다.",
+    "limitations": "실제 순서가 미기록이면 앞 종목의 피로 때문에 다음 종목 반복이 줄었다고 결론 내릴 수 없다.",
+    "goals": [
+      "strength",
+      "hypertrophy",
+      "maintenance"
+    ],
+    "kinds": [
+      "position"
+    ],
+    "verification": "출판사 초록 (European Journal of Sport Science, 2021 호, 2020 온라인)",
+    "knowledge_version": "ai04.1",
+    "url": "https://doi.org/10.1080/17461391.2020.1733672"
+  },
+  {
+    "evidence_id": "SCI-REST-2024",
+    "topics": [
+      "rest"
+    ],
+    "axes": [
+      "targets"
+    ],
+    "title": "Give it a rest: a systematic review with Bayesian meta-analysis on the effect of inter-set rest interval duration on muscle hypertrophy",
+    "authors": "Singer A, Wolf M, Generoso L, Arias E, Delcastillo K, Echevarria E, Martinez A, Androulakis Korakakis P, Refalo MC, Swinton PA, Schoenfeld BJ",
+    "year": 2024,
+    "doi": "10.3389/fspor.2024.1429789",
+    "finding": "세트 사이 상대적으로 긴 휴식이 근비대에 작게 유리할 가능성이 있었다. 이미 길게 쉬는 경우 추가 연장의 이점은 불확실했다.",
+    "study_type": "체계적 문헌고찰·베이지안 메타분석",
+    "evidence_level": "휴식 길이가 다른 연구를 통합하고 추정 불확실성을 평가했다.",
+    "population": "주로 젊고 훈련 경험이 적은 사람",
+    "applicability": "근비대 목표에서 계획 휴식의 선택지를 설명한다.",
+    "limitations": "몸통 근육에 대한 직접 연구가 없었고, 이미 150초인 휴식을 180초로 바꾸는 효과는 입증하지 않는다.",
+    "goals": [
+      "hypertrophy"
+    ],
+    "kinds": [
+      "rest_seconds"
+    ],
+    "verification": "Frontiers 원문, Conclusion 및 제한점",
+    "knowledge_version": "ai04.1",
+    "url": "https://doi.org/10.3389/fspor.2024.1429789"
+  },
+  {
+    "evidence_id": "SCI-REST-STRENGTH",
+    "topics": [
+      "rest"
+    ],
+    "axes": [
+      "targets"
+    ],
+    "title": "Effects of Rest Interval Duration in Resistance Training on Measures of Muscular Strength: A Systematic Review",
+    "authors": "Grgic J, Schoenfeld BJ, Skrepnik M, Davies TB, Mikulic P",
+    "year": 2018,
+    "doi": "10.1007/s40279-017-0788-x",
+    "finding": "근력 발달을 목표로 할 때 휴식 길이의 효과는 훈련 경험에 따라 달라질 수 있다.",
+    "study_type": "체계적 문헌고찰",
+    "evidence_level": "서로 다른 세트 간 휴식 조건의 장기 근력 중재를 종합했다.",
+    "population": "훈련 경험이 다양한 건강한 참여자",
+    "applicability": "근력 목표에서 계획 휴식과 비교 가능한 수행을 함께 본다.",
+    "limitations": "개인 훈련 경력과 실제 휴식을 모르면 개인별 최적 시간을 추정할 수 없다.",
+    "goals": [
+      "strength"
+    ],
+    "kinds": [
+      "rest_seconds"
+    ],
+    "verification": "Springer 출판사 초록 (PMID 28933024)",
+    "knowledge_version": "ai04.1",
+    "url": "https://doi.org/10.1007/s40279-017-0788-x"
+  },
+  {
+    "evidence_id": "SCI-MAINT-2011",
+    "topics": [
+      "maintenance",
+      "volume"
+    ],
+    "axes": [
+      "targets",
+      "volume"
+    ],
+    "title": "Exercise dosing to retain resistance training adaptations in young and older adults",
+    "authors": "Bickel CS, Cross JM, Bamman MM",
+    "year": 2011,
+    "doi": "10.1249/MSS.0b013e318207c15d",
+    "finding": "훈련 후 줄인 운동량으로 유지한 결과는 연령대와 측정한 근육 크기·근력에 따라 달랐다.",
+    "study_type": "대조 중재 연구",
+    "evidence_level": "초기 훈련 뒤 할당한 유지 용량과 중단 조건을 비교한 단일 연구다.",
+    "population": "젊은 성인과 고령 성인",
+    "applicability": "유지 목표와 개인 기록을 함께 고려한다.",
+    "limitations": "특정 프로토콜의 결과다. 목표가 유지라는 이유만으로 일괄 감량하거나 연령을 추정할 수 없다.",
+    "goals": [
+      "maintenance"
+    ],
+    "kinds": [
+      "sets",
+      "reps"
+    ],
+    "verification": "PubMed 초록 (PMID 21131862)",
+    "knowledge_version": "ai04.1",
+    "url": "https://doi.org/10.1249/MSS.0b013e318207c15d"
+  },
+  {
+    "evidence_id": "SCI-FATIGUE-2013",
+    "topics": [
+      "fatigue",
+      "recovery"
+    ],
+    "axes": [
+      "progression",
+      "targets"
+    ],
+    "title": "Prevention, diagnosis, and treatment of the overtraining syndrome: joint consensus statement of the European College of Sport Science and the American College of Sports Medicine",
+    "authors": "Meeusen R, Duclos M, Foster C, Fry A, Gleeson M, Nieman D, Raglin J, Rietjens G, Steinacker J, Urhausen A",
+    "year": 2013,
+    "doi": "10.1249/MSS.0b013e318279a10a",
+    "finding": "수행 저하는 다양한 원인과 양립하며 단일 지표만으로 피로의 원인이나 과훈련을 확정할 수 없다.",
+    "study_type": "전문가 합의문",
+    "evidence_level": "두 학회의 문헌 검토 및 합의에 근거한다.",
+    "population": "훈련 스트레스와 회복을 평가하는 선수 집단",
+    "applicability": "실제 비교 가능한 수행 저하가 관찰될 때 해석의 한계를 알린다.",
+    "limitations": "루틴 로그로 질환을 진단할 수 없으며, 선수 집단의 결론을 개인에게 그대로 적용하기 어렵다.",
+    "goals": [
+      "strength",
+      "maintenance",
+      "hypertrophy"
+    ],
+    "kinds": [],
+    "verification": "PubMed 초록 (PMID 23247672)",
+    "knowledge_version": "ai04.1",
+    "url": "https://doi.org/10.1249/MSS.0b013e318279a10a"
+  }
+]

@@ -83,12 +83,21 @@ def _apply_selection(public, routine, patches):
 
 
 class RoutineReviewService:
+    recheck_before_store = False
+
     def __init__(self, service, *, analyzer=None):
         self.store = ReviewStore(service.store)
         self.analyzer = analyzer
 
     def initialize(self):
         self.store.initialize()
+
+    def _analyze_snapshot(self, snapshot, profile, deadline):
+        if self.analyzer is None:
+            from .routine_review_analysis import analyze
+        else:
+            analyze = self.analyzer
+        return analyze(snapshot, profile)
 
     def analyze(self, routine, profile, *, deadline=None):
         limit = _deadline(deadline)
@@ -97,16 +106,14 @@ class RoutineReviewService:
         plans = {r['id']: r['exercises'] for r in snapshot['routines']}
         if not plans[routine] or any(rid not in plans for rid in profile.get('weekly_plan', ())):
             raise ReviewError(400, 'invalid_review_routine')
-        if self.analyzer is None:
-            from .routine_review_analysis import analyze
-        else:
-            analyze = self.analyzer
-        report = analyze(snapshot, profile)
+        report = self._analyze_snapshot(snapshot, profile, limit)
         scoped = _scope_candidates(report['candidates'])
         patches = [{k: c[k] for k in ('id', 'exercise', 'kind', 'before', 'after', 'requires') if k in c}
                    for c in scoped]
         aid = uuid4().hex
         with self.store.transaction(limit) as (connection, owner):
+            if self.recheck_before_store and self.store.snapshot(connection, owner, routine) != snapshot:
+                raise ReviewError(409, 'stale_review')
             # Keep an expired report for the remainder of its outstanding token's cancellation window.
             connection.execute("DELETE FROM workout_private_routine_reviews "
                                "WHERE owner=%s AND expires_at < clock_timestamp() - interval '15 minutes'", (owner,))

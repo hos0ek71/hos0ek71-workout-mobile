@@ -7,6 +7,69 @@ List<Json> objects(dynamic value) =>
 List<String> lines(dynamic value) =>
     value is List ? value.whereType<String>().toList() : const [];
 
+const goalLabels = {
+  'strength': '근력 향상',
+  'hypertrophy': '근육 발달',
+  'maintenance': '현재 수준 유지',
+};
+const priorityLabels = {
+  'balanced': '전체 균형',
+  'chest': '가슴',
+  'shoulders': '어깨',
+  'back': '등',
+  'legs': '하체',
+  'arms': '팔',
+  'core': '코어',
+};
+
+class Recommendation {
+  const Recommendation(this.label, this.status, this.message);
+  final String label, status, message;
+
+  factory Recommendation.read(Json report) {
+    final source = report['source'], detail = report['recommendation'];
+    if (!report.containsKey('recommendation') && source == 'local') {
+      return const Recommendation('서버 분석', 'legacy', '');
+    }
+    if (detail is! Json) throw const FormatException('추천 출처 미확인');
+    final label = switch ((source, detail['source'])) {
+      ('model', 'gemma_mock') => 'Gemma 모의 추천',
+      ('model', 'gemma_live') => 'Gemma 실제 추천',
+      ('local', 'python') => 'Python 추천',
+      ('local', 'none') => '서버 분석',
+      _ => throw const FormatException('추천 출처 미확인'),
+    };
+    final status = detail['status'];
+    if ((detail['source'] == 'none') != (status == 'analysis_only') ||
+        (source != 'model' &&
+            (status == 'model_error' || status == 'validation_error'))) {
+      throw const FormatException('추천 상태 미확인');
+    }
+    final message = switch (status) {
+      'recommended' => '',
+      'analysis_only' => '추천을 끄고 여섯 항목만 분석했습니다.',
+      'no_change' => '이번 점검에서 변경을 제안하지 않았습니다.',
+      'insufficient_data' => '비교할 기록이 부족해 변경 판단을 보류했습니다.',
+      'model_error' => switch (detail['error_code']) {
+        'model_timeout' => '추천 생성 시간이 초과되었습니다.',
+        'model_quota' => '모델 사용 한도에 도달했습니다.',
+        'model_rate_limited' => '요청이 많아 추천을 받지 못했습니다.',
+        'model_truncated' => '모델 응답이 중간에 끊겼습니다.',
+        _ => '모델에서 추천을 받지 못했습니다.',
+      },
+      'validation_error' => switch (detail['error_code']) {
+        'invalid_evidence' => '추천의 기록 또는 연구 근거를 확인할 수 없습니다.',
+        'invalid_change' || 'invalid_dependency' => '제안한 변경이 적용 조건을 충족하지 않습니다.',
+        _ => '추천 응답을 검증할 수 없습니다.',
+      },
+      _ => throw const FormatException('추천 상태 미확인'),
+    };
+    return Recommendation(label, status as String, message);
+  }
+
+  bool get canSelect => status == 'recommended' || status == 'legacy';
+}
+
 Future<Json> requestReview(
   WorkoutRepository repository,
   String path,
@@ -45,11 +108,13 @@ class ReviewModel extends ChangeNotifier {
   bool _disposed = false;
   ReviewAction? pending, retry;
   List<Json> routines = [];
+  List<Json>? reviewProfiles;
   String? routine, goal;
   String priority = 'balanced', notice = '';
   final week = <String, int>{};
   final selected = <String>{};
   Json? report;
+  Recommendation? recommendation;
   int revision = 0;
   Proposal? proposal;
 
@@ -96,7 +161,23 @@ class ReviewModel extends ChangeNotifier {
       routines = objects(response['routines'])
           .where((r) => r['id'] != 'REST')
           .toList();
+      if (status.containsKey('review_profiles')) {
+        reviewProfiles = objects(status['review_profiles'])
+            .where(
+              (p) =>
+                  goalLabels.containsKey(p['goal']) &&
+                  priorityLabels.containsKey(p['priority']) &&
+                  p['weekly_plan'] is List &&
+                  routines.any((r) => r['id'] == p['routine']),
+            )
+            .toList();
+        routines = routines
+            .where((r) => reviewProfiles!.any((p) => p['routine'] == r['id']))
+            .toList();
+      }
       routine = routines.isEmpty ? null : routines.first['id'] as String;
+      if (reviewProfiles?.isNotEmpty == true)
+        chooseProfile(reviewProfiles!.first);
     }
     loaded = true;
   });
@@ -104,6 +185,16 @@ class ReviewModel extends ChangeNotifier {
   bool get canAnalyze =>
       loaded && reviewEnabled && goal != null && routine != null;
   int get totalDays => week.values.fold(0, (a, b) => a + b);
+
+  void chooseProfile(Json profile) {
+    routine = profile['routine'] as String;
+    priority = profile['priority'] as String;
+    goal = profile['goal'] as String;
+    week.clear();
+    for (final id in lines(profile['weekly_plan'])) {
+      week[id] = (week[id] ?? 0) + 1;
+    }
+  }
 
   Future<void> analyze() async {
     if (!canAnalyze || report != null) return;
@@ -137,20 +228,27 @@ class ReviewModel extends ChangeNotifier {
         },
       );
       if (_disposed) return;
-      if (data['source'] != 'local' ||
-          data['analysis_id'] is! String ||
+      if (data['analysis_id'] is! String ||
           data['selection_revision'] is! int ||
           data['axes'] is! List ||
           data['candidates'] is! List) {
         throw const FormatException('잘못된 점검 결과');
       }
-      report = data;
+      recommendation = Recommendation.read(data);
+      report = recommendation!.canSelect
+          ? data
+          : {...data, 'candidates': <Json>[]};
       revision = data['selection_revision'] as int;
     });
   }
 
   void choose(String id, bool checked) {
-    if (pending != null || retry != null || proposal != null) return;
+    if (pending != null ||
+        retry != null ||
+        proposal != null ||
+        recommendation?.canSelect != true ||
+        !objects(report?['candidates']).any((c) => c['id'] == id))
+      return;
     checked ? selected.add(id) : selected.remove(id);
     notifyListeners();
   }
@@ -230,6 +328,7 @@ class ReviewModel extends ChangeNotifier {
 
   void _clearReport() {
     report = null;
+    recommendation = null;
     proposal = null;
     selected.clear();
     retry = null;

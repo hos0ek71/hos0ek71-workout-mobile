@@ -108,7 +108,8 @@ function changeContext(next) {
     next && context && next.routine === context.routine && next.date === context.date;
   if (!applying && (!next || next.plan !== context?.plan || next.date !== context?.date)) resetView();
   context = next;
-  toggle.hidden = !active || !context;
+  toggle.hidden = !active || !context || (Array.isArray(web.reviewProfiles) &&
+    !web.reviewProfiles.some(profile => profile.routine === context.routine));
 }
 web.onReviewContext = changeContext;
 web.addSessionListener(signedIn => {
@@ -130,6 +131,24 @@ function open() {
     return label;
   });
   byId('reviewWeek').replaceChildren(...options);
+  if (Array.isArray(web.reviewProfiles)) {
+    const profiles = web.reviewProfiles.filter(p => p.routine === context.routine);
+    const goal = byId('reviewGoal');
+    for (const option of goal.options) option.disabled = !profiles.some(p => p.goal === option.value);
+    const useProfile = () => {
+      const profile = profiles.find(p => p.goal === goal.value);
+      if (!profile) return;
+      byId('reviewPriority').value = profile.priority;
+      byId('reviewPriority').disabled = true;
+      for (const select of byId('reviewWeek').querySelectorAll('select')) {
+        select.value = String(profile.weekly_plan.filter(id => id === select.dataset.routine).length);
+        select.disabled = true;
+      }
+    };
+    goal.value = profiles[0].goal;
+    goal.onchange = useProfile;
+    useProfile();
+  }
   panel.hidden = false;
   toggle.setAttribute('aria-expanded', 'true');
   byId('reviewGoal').focus();
@@ -198,19 +217,56 @@ function displayValue(kind, value) {
   if (kind === 'reps') return value.join('~') + '회';
   return String(value) + ({sets: '세트', rest_seconds: '초', position: '번째'}[kind] || '');
 }
+function recommendation(data) {
+  if (!Object.hasOwn(data, 'recommendation') && data.source === 'local') {
+    return {label: '서버 분석', selectable: true};
+  }
+  const detail = data.recommendation;
+  const labels = {gemma_mock: 'Gemma 모의 추천', gemma_live: 'Gemma 실제 추천',
+    python: 'Python 추천', none: '서버 분석'};
+  if (!detail || !Object.hasOwn(labels, detail.source)) throw Error('invalid recommendation source');
+  const model = ['gemma_mock', 'gemma_live'].includes(detail.source);
+  const states = {recommended: '', no_change: '이번 점검에서 변경을 제안하지 않았습니다.',
+    insufficient_data: '비교할 기록이 부족해 변경 판단을 보류했습니다.',
+    analysis_only: '추천을 끄고 여섯 항목만 분석했습니다.',
+    model_error: '모델에서 추천을 받지 못했습니다.', validation_error: '추천 응답을 검증할 수 없습니다.'};
+  if (data.source !== (model ? 'model' : 'local') || !Object.hasOwn(states, detail.status) ||
+      (detail.source === 'none') !== (detail.status === 'analysis_only') ||
+      (!model && ['model_error', 'validation_error'].includes(detail.status))) throw Error('invalid recommendation state');
+  const reasons = {model_timeout: '추천 생성 시간이 초과되었습니다.', model_quota: '모델 사용 한도에 도달했습니다.',
+    model_rate_limited: '요청이 많아 추천을 받지 못했습니다.', model_truncated: '모델 응답이 중간에 끊겼습니다.',
+    invalid_evidence: '추천의 기록 또는 연구 근거를 확인할 수 없습니다.',
+    invalid_change: '제안한 변경이 적용 조건을 충족하지 않습니다.', invalid_dependency: '제안한 변경이 적용 조건을 충족하지 않습니다.'};
+  return {label: labels[detail.source], selectable: detail.status === 'recommended',
+    message: Object.hasOwn(reasons, detail.error_code) ? reasons[detail.error_code] : states[detail.status]};
+}
+function paperLink(card) {
+  let url;
+  try { url = new URL(card.url); } catch { return element('span', card.title); }
+  if (url.protocol !== 'https:' || url.username || url.password || url.port ||
+      !['doi.org', 'pubmed.ncbi.nlm.nih.gov', 'acsm.org'].includes(url.hostname)) return element('span', card.title);
+  const link = element('a', card.title);
+  link.href = url.href;
+  link.target = '_blank';
+  link.rel = 'noopener noreferrer';
+  return link;
+}
 function showReport(data) {
   if (!data.analysis_id || !Number.isInteger(data.selection_revision) ||
       !Array.isArray(data.axes) || !Array.isArray(data.candidates)) throw Error('invalid report');
+  const recommendationInfo = recommendation(data);
+  const candidates = recommendationInfo.selectable ? data.candidates : [];
   analysis = data;
   selectionRevision = data.selection_revision;
   const findings = byId('reviewFindings');
   findings.replaceChildren();
-  const source = data.source === 'model' ? '모델 종합' : '서버 분석';
-  findings.append(element('h4', '점검 결과'), element('small', source + ' · 루틴 버전 ' + data.base_version));
-  itemSection(findings, '유지할 점', data.keep || []);
-  itemSection(findings, '개선 방향', data.advice || []);
-  itemSection(findings, '판단을 보류한 점', data.uncertain || []);
+  findings.append(element('h4', '점검 결과'), element('small', recommendationInfo.label + ' · 루틴 버전 ' + data.base_version));
+  const choiceLabel = (id, value) => [...byId(id).options].find(o => o.value === (value ?? byId(id).value))?.textContent;
+  findings.append(element('p', '운동 목표 · ' + choiceLabel('reviewGoal', data.goal) +
+    ' / 우선 부위 · ' + choiceLabel('reviewPriority', data.priority)));
+  if (recommendationInfo.message) findings.append(element('p', recommendationInfo.message));
   const evidence = new Map();
+  const papers = new Map((data.science_evidence || []).map(card => [card.evidence_id, card]));
   for (const axis of data.axes) {
     const details = element('details');
     details.append(element('summary', axis.title), element('p', axis.summary));
@@ -219,11 +275,28 @@ function showReport(data) {
     if (entries.length) details.append(list(entries.map(item => item.text)));
     findings.append(details);
   }
+  for (const [section, legacy, heading] of [['keep', 'keep', '유지할 점'], ['directions', 'advice', '개선 방향'],
+                                           ['defer', 'uncertain', '판단을 보류한 점']]) {
+    const entries = data.findings?.[section] || [];
+    const notes = (data[legacy] || []).filter(line => !entries.some(row => row.reason === line));
+    itemSection(findings, heading, [...notes, ...entries.map(row => [row.reason, row.uncertainty,
+      ...(row.evidence_ids || []).map(id => evidence.get(id)),
+      ...(row.science_ids || []).map(id => papers.get(id)?.title)].filter(Boolean).join(' · '))]);
+  }
+  if (papers.size) {
+    const details = element('details');
+    details.append(element('summary', '운동과학 근거'));
+    for (const card of papers.values()) {
+      details.append(paperLink(card), element('p', card.finding), element('p', card.limitations));
+    }
+    findings.append(details);
+  }
   const choices = byId('reviewCandidates');
   choices.replaceChildren(element('h4', '적용할 변경 선택'));
   const options = element('div');
   options.className = 'review-options';
-  for (const candidate of data.candidates) {
+  const names = new Map(candidates.map(c => [c.id, c.exercise]));
+  for (const candidate of candidates) {
     const label = element('label');
     label.className = 'review-choice';
     const check = element('input');
@@ -234,9 +307,18 @@ function showReport(data) {
     const wording = candidate.exercise + ' · ' + kind + ' ' + displayValue(candidate.kind, candidate.before) +
       ' → ' + displayValue(candidate.kind, candidate.after);
     const description = element('span', wording);
+    if (Number.isInteger(candidate.priority)) description.append(element('small', '추천 순위 · ' + candidate.priority));
     description.append(element('small', candidate.reason));
+    if (candidate.uncertainty) description.append(element('small', candidate.uncertainty));
     const citations = (candidate.evidence_ids || []).map(id => evidence.get(id)).filter(Boolean);
     if (citations.length) description.append(element('small', citations.join(' · ')));
+    for (const id of candidate.science_ids || []) {
+      const card = papers.get(id);
+      if (card) description.append(paperLink(card));
+    }
+    if (candidate.requires?.length) {
+      description.append(element('small', '함께 선택할 변경 · ' + candidate.requires.map(id => names.get(id)).join(', ')));
+    }
     label.append(check, description);
     options.append(label);
   }
@@ -244,7 +326,7 @@ function showReport(data) {
   else choices.append(element('p', '현재 적용할 변경 제안이 없습니다.'));
   form.hidden = true;
   report.hidden = false;
-  byId('reviewPreview').hidden = !data.candidates.length;
+  byId('reviewPreview').hidden = !candidates.length;
   say('');
 }
 form.onsubmit = async event => {

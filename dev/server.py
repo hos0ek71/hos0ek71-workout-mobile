@@ -2,6 +2,7 @@
 import argparse
 import asyncio
 import inspect
+import json
 import os
 import re
 import sys
@@ -13,6 +14,7 @@ import psycopg
 import uvicorn
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
+from starlette.responses import FileResponse, HTMLResponse
 from mcp.server.auth.middleware.auth_context import auth_context_var
 from mcp.server.auth.middleware.bearer_auth import AuthenticatedUser
 from mcp.server.auth.provider import AccessToken
@@ -29,7 +31,7 @@ from backend.neon_service import NeonWorkoutService
 from .store import SyntheticStore
 from backend.routine_review_routes import Analyze, Preview, ReviewRequest, Selection
 from backend.routine_review_service import ReviewError, RoutineReviewService
-from backend.web import MAX_BODY
+from backend.web import FRONTEND, MAX_BODY, PAGE_HEADERS
 from backend.workbook import Blocked
 
 from .cluster import disposable_postgres
@@ -59,17 +61,32 @@ def synthetic_actor():
 LOCAL_ORIGIN = r'http://(?:127\.0\.0\.1|localhost)(?::[0-9]+)?'
 
 
-def make_app(*, review=False, chat=False):
+def make_app(*, review=False, chat=False, review_ai04=None):
+    if review and review_ai04 is None and os.environ.get('WORKOUT_ROUTINE_REVIEW_EXPERIMENT') == 'ai04':
+        review_ai04 = 'priority'
+    fixture_analyzer = None
+    if review_ai04 is not None:
+        from .ai04_review import DEMO_FIXTURES, FixtureAnalyzer, FixtureReviewService, seed_review
+        if review_ai04 not in DEMO_FIXTURES:
+            raise ValueError('unknown AI-04 exercise fixture')
+        review = True
+        fixture_analyzer = FixtureAnalyzer(review_ai04)
+
     @asynccontextmanager
     async def lifespan(api):
         with disposable_postgres() as dsn:
             service = NeonWorkoutService(SyntheticStore(dsn))
             service.store.initialize()
             with synthetic_actor():
-                seed(service)
+                if fixture_analyzer:
+                    seed_review(service, review_ai04)
+                    api.state.review = FixtureReviewService(service, review_ai04, fixture_analyzer)
+                else:
+                    seed(service)
             api.state.service = service
             if review:
-                api.state.review = RoutineReviewService(service)
+                if not fixture_analyzer:
+                    api.state.review = RoutineReviewService(service)
                 api.state.review.initialize()
             if chat:
                 planner = FixturePlanner()
@@ -91,14 +108,42 @@ def make_app(*, review=False, chat=False):
                 or (origin and not re.fullmatch(LOCAL_ORIGIN, origin))):
             return JSONResponse({'error': 'local_development_only'}, status_code=403)
         with synthetic_actor():
-            async with lock:
+            if fixture_analyzer and request.url.path == '/api/routine-review/analyze':
+                # No application lock or database transaction spans model evaluation.
                 result = await call_next(request)
+            else:
+                async with lock:
+                    result = await call_next(request)
         result.headers['Cache-Control'] = 'no-store'
         return result
 
     @api.get('/dev/status')
     def status():
-        return {'synthetic': True, 'review': review, 'chat': 'synthetic' if chat else 'disabled'}
+        result = {'synthetic': True, 'review': review, 'chat': 'synthetic' if chat else 'disabled'}
+        if fixture_analyzer:
+            result['review_profiles'] = fixture_analyzer.profiles
+        return result
+
+    if fixture_analyzer:
+        @api.get('/app')
+        def fixture_web():
+            # These profiles are constructed solely from registered server constants.
+            profiles = json.dumps(fixture_analyzer.profiles, ensure_ascii=True)
+            shell = ('<script>window.workoutWeb={endpoint:"/api/tool",ready:Promise.resolve(),'
+                     'sessionEpoch:()=>1,token:async()=>"fixture",setSessionVisibilityListener:()=>{},'
+                     'addSessionListener:fn=>fn(true),reviewProfiles:' + profiles + '}</script>'
+                     '<link rel="stylesheet" href="/routine-review.css">'
+                     '<script type="module" src="/routine-review.js"></script>')
+            page = (FRONTEND / 'widget.html').read_text(encoding='utf-8')
+            return HTMLResponse(page.replace('</head>', shell + '</head>'), headers=PAGE_HEADERS)
+
+        @api.get('/routine-review.js')
+        def review_script():
+            return FileResponse(FRONTEND / 'routine-review.js', media_type='text/javascript')
+
+        @api.get('/routine-review.css')
+        def review_style():
+            return FileResponse(FRONTEND / 'routine-review.css', media_type='text/css')
 
     @api.exception_handler(psycopg.Error)
     async def store_unavailable(request, error):
@@ -210,12 +255,15 @@ def main():
     parser.add_argument('--port', type=int, default=8765)
     parser.add_argument('--review', action='store_true', help='enable local Python routine review')
     parser.add_argument('--chat', action='store_true', help='enable the synthetic chat planner')
+    parser.add_argument('--review-ai04', nargs='?', const='priority',
+                        choices=('priority', 'steady', 'unknown', 'decline-strength'),
+                        help='serve the isolated AI-04 fixture with a mock model at /app')
     args = parser.parse_args()
     # This dedicated CLI owns its process. Other project runtimes retain their environment.
     for name in list(os.environ):
         if name.startswith('PG'):
             del os.environ[name]
-    uvicorn.run(make_app(review=args.review, chat=args.chat), host='127.0.0.1', port=args.port,
+    uvicorn.run(make_app(review=args.review, chat=args.chat, review_ai04=args.review_ai04), host='127.0.0.1', port=args.port,
                 proxy_headers=False)
 
 

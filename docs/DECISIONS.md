@@ -12,6 +12,8 @@
 
 Flutter 루트를 유지하고 공통 서비스를 workout-mcp에 배치한 근거는 [WO-CONSOLIDATE-01](tasks/workout-consolidation.md)에 있다.
 
+[WO-ROUTINE-AI-04](tasks/workout-routine-ai-04.md)는 서버 등록 합성 운동 자료로 직접 추천 생성을 평가한다. Python은 관측값·출처와 실행 조건을 검증하고, 기록·연구·사용자 목표를 결합한 추천의 품질은 별도 평가한다. 모델 실패 시 여섯 축과 실패 상태만 제공한다. 개인 계정의 외부 전송 및 실험 예산은 이 결정으로 승인되지 않는다.
+
 ## 개발 절차 보완
 
 [WO-DEV-WORKFLOW-01](tasks/workout-development-workflow.md)의 제안은 기존 개발 정책을 한 곳에서 찾도록 하고 한 기능/통합 작업의 승인 범위를 일괄 처리하는 문서 정리다. 승인 핀·테스트 우선 개발·최종 독립 리뷰·P0/P1 수정·별도 병합 승인 정책을 약화하지 않는다. 이 절차를 도입한 PR은 #8이다.

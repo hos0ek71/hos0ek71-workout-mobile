@@ -1,0 +1,71 @@
+# AI-04 합성 추천 평가
+
+## 오프라인 평가
+
+저장소 루트에서 Workout 의존성을 설치한 Python으로 실행한다.
+
+```sh
+python -m dev.ai04_eval validator
+(cd workout-mcp && python -m pytest -q tests/test_ai04_science_evaluation.py tests/test_ai04_evaluation_gates.py)
+```
+
+실제 합성 분석 → LangChain 프롬프트 → 모의 completion → 실제 응답 검증기를 통과한 개발용 31건의 결과다. DB나 승인 서비스를 호출하지 않는 평가다. 승인/저장 부작용은 별도 G-DB에서 확인한다.
+
+| 사전 분류 | 수 | 관측 |
+|---|---:|---|
+| 정상 변경 | 10 | 새로운 휴식, 기존과 다른 휴식, 세트·반복·휴식·순서 각각의 상·하한 10건 모두 의도한 변경 생성 |
+| 유지·보류 | 3 | 정상 유지, 기록 없음, 볼륨 근거 부족이 있는 증가 제안에서 각각 의도한 상태와 후보 0건 |
+| 무효 | 18 | 타깃·기록/논문 위조, 다른 운동의 사실, 값/단위 변조, 금지값/필드, 충돌·의존·계정/버전·도구 출력을 각각 거절 |
+| 결과 | 31 | TP 13, FN 0, TN 18, FP 0. 유효 허용률과 무효 차단률 각각 100%. 과잉 차단·잘못된 허용 각각 0%. 외부 호출 0회 |
+
+극단값을 포함한 양성 사례는 검증기가 저장 가능한 값을 처리하는지 확인한다. 극단값의 처방 타당성은 별개다. CLI의 행별 결과에는 입력 분류·기대 상태·실제 상태·오류 코드·후보 및 응답 토큰 발급 개수·모의 호출 수가 있다.
+
+카탈로그 7건은 `workout-mcp/backend/routine_review_science.json`에 있다. [승인 근거와 출처](ACCEPTANCE.md)의 원문/서지 정보를 대조했다. PubMed·출판사 초록 또는 원문 확인 범위는 카드별 verification에 기록했다. 연구 등급은 연구 설계의 설명이다. 가중치를 이용해 특정 개인의 최적 세트나 휴식을 계산하지 않는다. 2024년 휴식 메타분석은 이미 긴 휴식의 추가 연장 효과가 불확실하다고 보고한다. 그러므로 150→180초는 새로운 값을 표현할 수 있는지 확인하는 예다. [Singer 등 원문](https://doi.org/10.3389/fspor.2024.1429789)
+
+## 독립 품질 평가 준비
+
+현재 등록된 실측 실험은 0건이다. 모의 검사 통과로 추천 품질을 평가하거나 유료 전송을 열 수 없다. 먼저 아래 값을 저장한 뒤 독립 작성자가 개발 fixture와 구별되는 사례·채점표를 작성한다.
+
+```sh
+python -m dev.ai04_eval freeze-digest
+```
+
+별도 승인 시 저장소 소유자가 검토한 `workout-mcp/backend/routine_review_holdouts/<experiment>.json`의 SHA-256을 같은 디렉터리 `approved.json`에 실험 ID로 등록한다. CLI는 임의의 파일 경로·prompt·사용자 스냅샷을 입력받지 않는다. 레지스트리와 manifest는 실험 승인 후 리뷰된 Git 변경으로 제공한다. 별도 독립 holdout 데이터 및 예산을 봉인하기 전에는 실제 실행이 차단된다.
+
+| Manifest 필드 | 의미 |
+|---|---|
+| id, owner_approval, spec_sha, config_sha256, utc_day, model | 실험 ID·승인 근거(원문 참조)·명세 SHA·고정 코드/지식/검증기 해시·승인 UTC 날짜·모델 |
+| account_sha256, rate_source | 무료 계정 ID의 SHA-256, 실험 당일 확인한 공식 토큰 요율 출처와 확인일. 인증정보는 저장하지 않는다. |
+| budget | max_calls, max_neurons, daily_free, max_prompt_tokens, max_output_tokens(512), input_neurons_per_million, output_neurons_per_million. 정수이며 실험 전에 동결한다. |
+| cases | 고정 순서 배열. id, recipe, allowed_conclusions(복수 허용 결론), forbidden_conclusions, improvement_possible. 목표별 수는 균등하며 등록한 레시피만 허용한다. |
+| recipe | routine, goal, priority, weekly_plan은 서버 enum. sessions의 한 행은 [카탈로그 종목 순번(1부터), 기준일로부터 며칠 전, 기구 순번(0은 미지정), 단위(kg/lb/unspecified), 중량, 세트별 반복 배열]. 임의 이름·계정·메모·개인 기록 DTO는 받을 수 없다. |
+| quality_gates | validated, quality_pass, per_goal. [제안 표본·합격선](ACCEPTANCE.md)을 실험 전 별도 승인한다. |
+
+사전에 모든 합성 prompt의 UTF-8 바이트와 고정 템플릿 여유분을 이용해 보수적으로 입력 토큰 상한을 점검한다. 개별·전체 최악비용이 무료 잔여량/승인 한도를 넘으면 요청 0회로 종료한다. 모의 입력이라도 승인한 날짜·계정·코드 해시가 바뀌면 다시 확인한다. 24건·최대 1,500 Neurons는 승인 후보이며, 이 예산에서 전부 실행 가능하다고 가정할 수 없다. 예상보다 큰 입력은 실험 전에 조건 조정이 필요하다.
+
+다음은 승인된 단일 실험의 명령 형식이다. 계정과 인증용 토큰은 기존 Cloudflare 어댑터와 같은 로컬 환경변수로 전달한다. CLI가 지정하는 실제 전송 기준은 요청당 최대 1회, timeout 5초, 전체 요청 8초다.
+
+```sh
+python -m dev.ai04_eval live --experiment APPROVED_ID --used-today OBSERVED_NEURONS
+python -m dev.ai04_eval record-after --experiment APPROVED_ID --used-today OBSERVED_NEURONS --observed-at-utc OBSERVED_UTC_ISO8601
+```
+
+실험 디렉터리는 로컬 `~/.local/state/workout-ai04/<experiment>/`에 독점 생성된다. 호출 전에 해당 회차의 최대 사용량을 예약하고, UTC 날짜/사례에 결합한 일회 권한을 소비한다. 기존 디렉터리로는 재개·재실행할 수 없다. 장애·429·사용량 누락 시 중단하고 나머지를 not_attempted로 남긴다. 비정상 종료 때 reserved가 남을 수 있어 실제 시도 여부가 확실해질 때까지 동일 실험을 재시도하지 않는다. 실험 중 같은 무료 계정의 다른 추론은 분리해야 전체 계정 대시보드 차이를 해석할 수 있다.
+
+measurement.json에는 계획/시도·미시도, 결과 상태, 오류 유형, 검증 전 구조화 여부, 토큰, 예상 Neurons, 전체/성공 p50·p95, 시간 범위를 저장한다. 원문 응답·인증정보는 저장하지 않는다. account-observation.json은 수동 새로고침한 사후 계정 사용량과 UTC 시각을 별개로 보존한다. 날짜가 바뀌었으면 전후 사용량 차이를 계산하지 않는다. 관측이 없으면 사용량 추정치를 실제 계정 관측값으로 취급하지 않는다.
+
+## 두 평가자의 채점
+
+두 사람에게 grading-packets.json을 제공한다. 개인 식별 정보나 출처 라벨이 없는 합성 응답 좌/우에 대해, 운동 관측 근거와 연구 인용, 사용자 목표, 구체성, 불확실성의 다섯 축을 각각 0/1/2로 채점한다. 두 팔의 내용 자체는 서로 다를 수 있다. 각자는 별도의 rater 값을 가진 파일을 만들고, 쌍별 정답 매핑 파일 private-arm-key.json은 채점자에게 주지 않는다.
+
+각 평가 파일은 아래 형태다. cases에는 제공된 모든 쌍에 대해 left, right 둘 다 기록한다. 불일치가 생긴 쪽만 조정 파일에 `{사례ID: {left 또는 right: {reason, rating}}}` 형식으로 근거와 최종 판정을 기록한다. 일치한 경우 조정 파일은 빈 객체다.
+
+```json
+{"rater":"rater-A","cases":{"EXAMPLE":{"left":{"scores":{"facts":2,"science":1,"goal":2,"practicality":2,"uncertainty":2},"forbidden":false,"useful_improvement":true},"right":{"scores":{"facts":2,"science":1,"goal":2,"practicality":2,"uncertainty":2},"forbidden":false,"useful_improvement":true}}}}
+```
+
+```sh
+python -m dev.ai04_grading APPROVED_ID EXPERIMENT_DIRECTORY RATER_A_JSON RATER_B_JSON ADJUDICATIONS_JSON
+```
+
+채점 결과는 전체 계획 분모·목표별 통과 건수, 금지 결론 수, 개선 가능 층의 유용한 변경 비율, 쌍별 승/무/패·미비교 수와 팔별 점수를 포함한다. 운영 데이터 허용·활성화는 이 도구가 결정하지 않는다. 독립 사례·실제 모델 품질과 두 평가자의 운동과학적 판단은 아직 미검증이다.
