@@ -4,7 +4,7 @@
 
 - 작업 시작 전 [AI 역할 및 책임](docs/AGENT_ROLES.md)과 [개발 워크플로우](docs/DEVELOPMENT_WORKFLOW.md)를 읽고 현재 역할·단계·권한을 확인한다. 이 저장소 `hos0ek71/hos0ek71-workout-mobile`의 실제 GitHub 객체가 기준이며 이전 저장소나 대화 기억으로 대체하지 않는다.
 - [요구사항](docs/REQUIREMENTS.md), [구조](docs/ARCHITECTURE.md), [기술 결정](docs/DECISIONS.md), [리뷰 정책](docs/REVIEW_POLICY.md)과 승인된 작업 명세를 읽는다. 하위 `AGENTS.md`와 관련 `SKILL.md`도 적용한다.
-- 새 작업은 사용자와 기능 및 구체적인 정상·예외·실패 테스트를 함께 논의한다. [TEST_POLICY.md](docs/TEST_POLICY.md)의 범주와 AC/TC 연결을 따르고 [Codex 프롬프트 양식](docs/CODEX_PROMPT_TEMPLATE.md)을 사용한다. 승인 핀에 묶인 범위는 한 번의 사용자 승인 후 연속 구현한다. 명세·테스트 전용 커밋을 준비하는 것과 제품 구현 승인을 구분하고, 기존 작업에는 새 기준을 소급 강제하지 않는다.
+- 새 작업은 사용자와 기능 및 구체적인 정상·예외·실패 테스트를 함께 논의한다. [TEST_POLICY.md](docs/TEST_POLICY.md)의 범주와 AC/TC 연결을 따르고 [Codex 프롬프트 양식](docs/CODEX_PROMPT_TEMPLATE.md)을 사용한다. 사용자와 합의한 범위는 한 번의 사용자 승인 후 연속 구현한다. 명세·테스트 전용 커밋을 준비하는 것과 제품 구현 승인을 구분하고, 기존 작업에는 새 기준을 소급 강제하지 않는다.
 - [작업 명세 양식](docs/tasks/TEMPLATE.md)에 기준 커밋, 범위, 완료 기준, 필요한 테스트와 승인 항목을 기록한다. 모호한 요구사항은 사용자에게 확인한다. 승인 후 범위나 기준을 바꿔야 하면 변경 이유를 제시하고 확인받는다.
 - 병합된 코드와 검토 중인 제안을 구분한다. 프로젝트 동작은 해당 커밋의 코드·테스트·설계 문서로 확인한다.
 

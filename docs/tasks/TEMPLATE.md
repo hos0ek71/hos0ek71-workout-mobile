@@ -10,7 +10,7 @@
 | 승인된 명세 확정 SHA | 이 파일과 테스트 계약을 포함한 승인 커밋을 PR에 기록한다. |
 | 기계 판독 테스트 명세 경로 | docs/tasks/<task>.tests.json · [형식](../../dev-harness/templates/task.tests.schema.json) |
 | 실행 매핑 및 추가 관문 | docs/tasks/<task>.bindings.json · 지원 외 플랫폼/실험은 승인 명세에 별도 고정 |
-| 승인 테스트 전용 SHA 및 소유자 핀 | 테스트 전용 커밋 작성 후 실제 승인 기록을 연결 |
+| 최초 테스트 전용 SHA 및 합의 근거 | 논의한 입력·동작·기대값 및 사용자의 구현 요청을 기록 |
 
 ## 목표와 현재 문제
 
