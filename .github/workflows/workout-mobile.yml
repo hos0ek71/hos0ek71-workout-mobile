@@ -54,7 +54,9 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" 'platforms;android-36' 'build-tools;36.0.0' 'ndk;28.2.13676358'
           flutter config --jdk-dir "$JAVA_HOME"
           flutter build apk --debug --no-pub
-          test -s build/app/outputs/flutter-apk/app-debug.apk
+          apk=build/app/outputs/flutter-apk/app-debug.apk
+          unzip -tq "$apk"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify "$apk"
 
       - name: Build iOS debug app for simulator
         if: runner.os == 'macOS'
@@ -157,7 +159,7 @@ jobs:
             sudo apt-get install -y postgresql libpq-dev
           fi
           python -m venv "$RUNNER_TEMP/workout-venv"
-          "$RUNNER_TEMP/workout-venv/bin/python" -m pip install --require-hashes -r python/workout/requirements.txt -r python/workout/requirements-test.txt
+          "$RUNNER_TEMP/workout-venv/bin/python" -m pip install --require-hashes -r workout-mcp/requirements.txt -r workout-mcp/requirements-test.txt
 
       - name: Test adapter and run Flutter integration test on device
         run: |

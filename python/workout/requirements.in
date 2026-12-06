@@ -1,6 +1,0 @@
-fastapi==0.165.0
-langgraph==1.2.25
-langsmith==0.16.8
-mcp==1.30.0
-psycopg[binary]==3.3.9
-uvicorn==0.55.0

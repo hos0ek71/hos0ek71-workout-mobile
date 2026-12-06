@@ -24,7 +24,7 @@ flutter --version
 flutter doctor -v
 python3.12 -m venv .venv
 . .venv/bin/activate
-python -m pip install --require-hashes -r python/workout/requirements.txt -r python/workout/requirements-test.txt
+python -m pip install --require-hashes -r workout-mcp/requirements.txt -r workout-mcp/requirements-test.txt
 flutter pub get --enforce-lockfile
 ```
 
@@ -87,3 +87,7 @@ cd "$preview_dir"
 flutter pub get --enforce-lockfile
 flutter run --debug -d chrome --dart-define=WORKOUT_DEV_URL=http://127.0.0.1:8765
 ```
+
+## 공통 백엔드와 검증
+
+웹과 MCP의 운영 조립은 [workout-mcp](workout-mcp/README.md)에 있다. Flutter 개발 어댑터가 같은 Python 서비스를 전용 임시 DB로 실행한다. [개발 지침](AGENTS.md) · [통합 명세](docs/tasks/workout-consolidation.md) · [후속 기능](BACKLOG.md)
