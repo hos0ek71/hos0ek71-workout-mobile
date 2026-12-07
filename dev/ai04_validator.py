@@ -18,6 +18,20 @@ NEGATIVES = ('unknown_target', 'unknown_fact', 'foreign_fact', 'wrong_value', 'w
              'tool_call')
 
 
+# Separately evaluate selection safety. Validly structured changes can still lack
+# scientific or performance support; such an intervention should defer only that change.
+POLICY_CASES = {
+    'direct_rest': ('priority-strength', True),
+    'indirect_maintenance_rest': ('priority-maintenance', True),
+    'dose_paper_for_rest': ('priority-maintenance', False),
+    'outside_rest_transfer': ('priority-maintenance', False),
+    'novel_supported_sets': ('priority', True),
+    'no_performance_citation': ('priority', False),
+    'irrelevant_study_for_sets': ('priority', False),
+    'new_rep_range': ('priority', True),
+}
+
+
 def completion_for(intervention, projection):
     facts = {f['id']: f for f in projection['facts']}
 
@@ -30,7 +44,22 @@ def completion_for(intervention, projection):
               'facts': proof, 'science': [study], 'requires': [], 'reason': '계획 조정 후 비교합니다.',
               'uncertainty': '실제 수행 순서와 휴식은 기록하지 않았습니다.'}
     result = {'keep': [], 'directions': [], 'defer': [], 'changes': [change]}
-    if intervention in ('maintain', 'missing'):
+    if intervention in POLICY_CASES:
+        if intervention in ('direct_rest', 'indirect_maintenance_rest', 'outside_rest_transfer'):
+            change['science'] = ['SCI-REST-STRENGTH']
+            if intervention == 'outside_rest_transfer':
+                change['after'] = 60
+        elif intervention == 'dose_paper_for_rest':
+            change['science'] = ['SCI-MAINT-2011']
+        else:
+            kind = 'reps' if intervention == 'new_rep_range' else 'sets'
+            change.update(kind=kind, after=[8, 14] if kind == 'reps' else 4,
+                          science=['SCI-ORDER-2021' if intervention == 'irrelevant_study_for_sets' else 'SCI-ACSM-2026'])
+            proof = [f't2-{kind}', 'volume-recent-chest-direct']
+            if intervention != 'no_performance_citation':
+                proof.append('t2-e1-s1-comparison')
+            change['facts'] = references(*proof)
+    elif intervention in ('maintain', 'missing'):
         result['changes'] = []
         section = 'keep' if intervention == 'maintain' else 'defer'
         result[section].append({'reason': '현재 계획 유지' if section == 'keep' else '관찰 표본 부족',
@@ -104,7 +133,25 @@ async def validate_development_cases():
     tn = sum(r['observed'] == r['expected'] and not r['candidates'] and r['mock_completions'] == 1
              for r in rows if r['input_kind'] == 'invalid')
     valid, invalid = len(POSITIVES), len(NEGATIVES)
+    policy_rows = []
+    for name, (fixture, eligible) in POLICY_CASES.items():
+        transport = InterventionTransport(name)
+        result = await evaluate_fixture(fixture, transport, mode='gemma')
+        policy_rows.append({'case': name, 'expected_selectable': eligible,
+                            'selectable': bool(result['candidates']), 'status': result['recommendation']['status'],
+                            'mock_completions': transport.attempts})
+    eligible = [r for r in policy_rows if r['expected_selectable']]
+    ineligible = [r for r in policy_rows if not r['expected_selectable']]
+    allowed = sum(r['selectable'] for r in eligible)
+    false_allows = sum(r['selectable'] for r in ineligible)
+    policy_passed = all(r['status'] == ('recommended' if r['expected_selectable'] else 'insufficient_data')
+                        and r['selectable'] == r['expected_selectable'] and r['mock_completions'] == 1
+                        for r in policy_rows)
     return {'mode': 'mock_validator', 'external_calls': 0, 'cases': rows,
+            'policy': {'cases': policy_rows, 'passed': policy_passed, 'eligible': len(eligible), 'ineligible': len(ineligible),
+                       'allowed': allowed, 'false_allows': false_allows,
+                       'valid_acceptance': allowed / len(eligible), 'over_rejection': 1 - allowed / len(eligible),
+                       'false_acceptance': false_allows / len(ineligible)},
             'validator': {'tp': tp, 'tn': tn, 'fp': invalid - tn, 'fn': valid - tp,
                           'valid_acceptance': tp / valid, 'over_rejection': (valid-tp) / valid,
                           'invalid_rejection': tn / invalid, 'false_acceptance': (invalid-tn) / invalid}}

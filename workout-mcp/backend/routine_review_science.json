@@ -32,8 +32,156 @@
       "reps"
     ],
     "verification": "PubMed 초록 (PMID 41843416)",
-    "knowledge_version": "ai04.1",
-    "url": "https://doi.org/10.1249/MSS.0000000000003897"
+    "knowledge_version": "ai04.2",
+    "url": "https://doi.org/10.1249/MSS.0000000000003897",
+    "policy_version": "ai04-research.2",
+    "observation": {
+      "weeks_range": [
+        6,
+        52
+      ],
+      "meaning": "137개 고찰이 포함한 건강한 성인의 무작위 중재 기간"
+    },
+    "policy_use": "목표별 세트·반복 조절을 논의한다. 개인 세트 추가에 필요한 최소 횟수를 산출하지 않는다.",
+    "numeric_guidance": {
+      "role": "group_guidance",
+      "strength": "높은 상대부하(≥80% 1RM)·2~3세트 등과 더 큰 집단 평균 근력 증가의 관계",
+      "hypertrophy": "≥10세트/주의 높은 볼륨에서 더 큰 집단 평균 근비대",
+      "applies_to": "건강한 성인의 장기 훈련 집단. 개인별 단회 증분 기준으로 사용하지 않는다."
+    },
+    "supporting_sources": [
+      {
+        "evidence_id": "SUP-IUSCA-2021",
+        "doi": "10.47206/ijsc.v1i1.81",
+        "url": "https://doi.org/10.47206/ijsc.v1i1.81",
+        "title": "Resistance Training Recommendations to Maximize Muscle Hypertrophy in an Athletic Population: Position Stand of the IUSCA",
+        "authors": "Schoenfeld BJ et al.",
+        "year": 2021,
+        "goals": [
+          "hypertrophy"
+        ],
+        "kinds": [
+          "sets"
+        ],
+        "topics": [
+          "volume"
+        ],
+        "population": "근비대를 추구하는 운동선수",
+        "study_type": "근거 검토 및 전문가 지침",
+        "evidence_level": "근거 검토 및 전문가 지침",
+        "applicability": "사용자의 기존 부위 총량과 개인차를 설명하는 주의 근거다.",
+        "observation": {
+          "meaning": "약 4주는 저자가 조정 예시로 든 훈련 주기다."
+        },
+        "finding": "저자는 부위별 기존 운동량을 기준으로 한 주기 동안 점진적으로 조정할 것을 제안했다.",
+        "limitations": "약 20%는 제한된 연구에 따른 제안으로, 특정 종목의 다음 회차 증가율에 대한 검증된 안전 상한이 아니다.",
+        "policy_use": "사용자의 기존 부위 총량과 개인차를 설명하는 주의 근거다.",
+        "numeric_guidance": {
+          "amount": 20,
+          "unit": "percent",
+          "denominator": "previous_muscle_group_set_volume",
+          "period": "training_cycle",
+          "role": "advisory"
+        },
+        "knowledge_version": "ai04.2",
+        "policy_version": "ai04-research.2"
+      },
+      {
+        "evidence_id": "SUP-SCARPELLI-2022",
+        "doi": "10.1519/JSC.0000000000003558",
+        "url": "https://doi.org/10.1519/JSC.0000000000003558",
+        "title": "Muscle Hypertrophy Response Is Affected by Previous Resistance Training Volume in Trained Individuals",
+        "authors": "Scarpelli MC et al.",
+        "year": 2022,
+        "goals": [
+          "hypertrophy"
+        ],
+        "kinds": [
+          "sets"
+        ],
+        "topics": [
+          "volume"
+        ],
+        "population": "저항 훈련 경험자 16명",
+        "study_type": "개인 내 좌우 다리 무작위 중재",
+        "evidence_level": "개인 내 좌우 다리 무작위 중재",
+        "applicability": "동일한 종목 증가라도 기존 부위별 총량과 함께 해석한다.",
+        "observation": {
+          "weeks": 8,
+          "meaning": "기존 주간 세트의 1.2배와 고정 22세트/주를 좌우 다리에 배정한 실험 기간"
+        },
+        "finding": "개인별 볼륨 조건에서 외측광근 단면적이 평균적으로 더 많이 증가했다.",
+        "limitations": "개인별 최적 증가율, 증가 개시일 또는 전신의 반응을 규명한 실험이 아니다.",
+        "policy_use": "동일한 종목 증가라도 기존 부위별 총량과 함께 해석한다.",
+        "numeric_guidance": null,
+        "knowledge_version": "ai04.2",
+        "policy_version": "ai04-research.2"
+      },
+      {
+        "evidence_id": "SUP-CAMARGO-2026",
+        "doi": "10.1152/japplphysiol.00284.2026",
+        "url": "https://doi.org/10.1152/japplphysiol.00284.2026",
+        "title": "Large increases in resistance training volume do not impair muscle hypertrophy or anabolic-catabolic molecular signaling in trained individuals",
+        "authors": "Camargo JBB et al.",
+        "year": 2026,
+        "goals": [
+          "hypertrophy"
+        ],
+        "kinds": [
+          "sets"
+        ],
+        "topics": [
+          "volume"
+        ],
+        "population": "저항 훈련 경험이 있는 18~35세 25명",
+        "study_type": "개인 내 좌우 다리 무작위 단일눈가림 중재",
+        "evidence_level": "개인 내 좌우 다리 무작위 단일눈가림 중재",
+        "applicability": "특정 증가율을 보편적인 안전 상한으로 만드는 해석을 제한한다.",
+        "observation": {
+          "weeks": 8,
+          "meaning": "평소 대비 주간 볼륨 +20%와 +120% 조건, 각 다리 주 2회"
+        },
+        "finding": "외측광근 단면적은 두 조건에서 증가했으며 시간에 따른 조건 차이가 통계적으로 확인되지 않았다.",
+        "limitations": "그 결과는 조건 간 동등성, 부상 안전성, 모든 부위·기간에서 큰 증가의 효과를 보장하지 않는다.",
+        "policy_use": "특정 증가율을 보편적인 안전 상한으로 만드는 해석을 제한한다.",
+        "numeric_guidance": null,
+        "knowledge_version": "ai04.2",
+        "policy_version": "ai04-research.2"
+      },
+      {
+        "evidence_id": "SUP-PLOTKIN-2022",
+        "doi": "10.7717/peerj.14142",
+        "url": "https://doi.org/10.7717/peerj.14142",
+        "title": "Progressive overload without progressing load? The effects of load or repetition progression on muscular adaptations",
+        "authors": "Plotkin D et al.",
+        "year": 2022,
+        "goals": [
+          "strength",
+          "hypertrophy"
+        ],
+        "kinds": [
+          "reps"
+        ],
+        "topics": [
+          "load",
+          "repetitions"
+        ],
+        "population": "하체 훈련 경험 1년 이상, 43명 배정·38명 완료",
+        "study_type": "무작위 평행군 중재",
+        "evidence_level": "무작위 평행군 중재",
+        "applicability": "반복 목표의 변화와 세트 수 추가를 따로 해석한다.",
+        "observation": {
+          "weeks": 8,
+          "meaning": "목표 반복을 유지하고 중량을 조절하는 군과 같은 중량에서 반복수를 조절하는 군 비교"
+        },
+        "finding": "두 진행 방법 모두 적응을 이끌었고 전반적인 집단 간 차이는 작았다.",
+        "limitations": "하체 연구이며 세트를 추가하는 조건이나 개인별 최적 반복수·세트 증가 시점을 비교하지 않았다.",
+        "policy_use": "반복 목표의 변화와 세트 수 추가를 따로 해석한다.",
+        "numeric_guidance": null,
+        "knowledge_version": "ai04.2",
+        "policy_version": "ai04-research.2"
+      }
+    ]
   },
   {
     "evidence_id": "SCI-FREQ-2018",
@@ -60,8 +208,14 @@
     ],
     "kinds": [],
     "verification": "PubMed 초록 (PMID 29470825)",
-    "knowledge_version": "ai04.1",
-    "url": "https://doi.org/10.1007/s40279-018-0872-x"
+    "knowledge_version": "ai04.2",
+    "url": "https://doi.org/10.1007/s40279-018-0872-x",
+    "policy_version": "ai04-research.2",
+    "observation": {
+      "meaning": "운동량을 통제한 장기 중재들의 근력 변화를 비교했다."
+    },
+    "policy_use": "빈도와 총량의 관계를 설명한다. 미입력 세션 수를 추정하지 않는다.",
+    "numeric_guidance": null
   },
   {
     "evidence_id": "SCI-ORDER-2021",
@@ -84,15 +238,28 @@
     "limitations": "실제 순서가 미기록이면 앞 종목의 피로 때문에 다음 종목 반복이 줄었다고 결론 내릴 수 없다.",
     "goals": [
       "strength",
-      "hypertrophy",
-      "maintenance"
+      "hypertrophy"
     ],
     "kinds": [
       "position"
     ],
     "verification": "출판사 초록 (European Journal of Sport Science, 2021 호, 2020 온라인)",
-    "knowledge_version": "ai04.1",
-    "url": "https://doi.org/10.1080/17461391.2020.1733672"
+    "knowledge_version": "ai04.2",
+    "url": "https://doi.org/10.1080/17461391.2020.1733672",
+    "policy_version": "ai04-research.2",
+    "observation": {
+      "meaning": "훈련 시작과 종료 사이 근력·근비대의 변화를 종합했다."
+    },
+    "policy_use": "우선 운동의 계획 순서를 논의한다. 실제 수행 순서·피로 원인은 미측정이다.",
+    "numeric_guidance": null,
+    "transfer_directions": {
+      "maintenance": {
+        "position": "either"
+      }
+    },
+    "transfer_limitations": {
+      "maintenance": "측정된 결과는 근력·근비대 변화다. 유지 목표에서 우선 종목 배치를 살펴볼 수 있지만 유지 성과는 직접 평가하지 않았다."
+    }
   },
   {
     "evidence_id": "SCI-REST-2024",
@@ -119,8 +286,15 @@
       "rest_seconds"
     ],
     "verification": "Frontiers 원문, Conclusion 및 제한점",
-    "knowledge_version": "ai04.1",
-    "url": "https://doi.org/10.3389/fspor.2024.1429789"
+    "knowledge_version": "ai04.2",
+    "url": "https://doi.org/10.3389/fspor.2024.1429789",
+    "policy_version": "ai04-research.2",
+    "observation": {
+      "minimum_study_weeks": 4,
+      "meaning": "건강한 성인의 세트 간 휴식과 장기 근비대 연구 선정 기준"
+    },
+    "policy_use": "계획 휴식의 근비대 근거로 사용한다. 정확한 개인 최적값은 미확인이다.",
+    "numeric_guidance": null
   },
   {
     "evidence_id": "SCI-REST-STRENGTH",
@@ -147,8 +321,63 @@
       "rest_seconds"
     ],
     "verification": "Springer 출판사 초록 (PMID 28933024)",
-    "knowledge_version": "ai04.1",
-    "url": "https://doi.org/10.1007/s40279-017-0788-x"
+    "knowledge_version": "ai04.2",
+    "url": "https://doi.org/10.1007/s40279-017-0788-x",
+    "policy_version": "ai04-research.2",
+    "observation": {
+      "studies": 23,
+      "participants": 491,
+      "meaning": "휴식 조건별 장기 근력 변화에 관한 중재 연구들을 종합했다."
+    },
+    "policy_use": "근력 발달을 직접 다룬다. 유지 목표에 대한 제한적인 전용은 transfer 항목에 별도로 정했다.",
+    "numeric_guidance": {
+      "role": "group_guidance",
+      "trained": "장기 근력 향상에는 2분 초과가 유리할 수 있다.",
+      "untrained": "60~120초로도 충분할 수 있다.",
+      "applies_to": "훈련 경험·목표가 다른 개인의 합격·차단 경계로 쓰지 않는다."
+    },
+    "transfer_directions": {
+      "maintenance": {
+        "rest_seconds": "increase"
+      }
+    },
+    "transfer_limitations": {
+      "maintenance": "근력 발달 및 세션 내 반복 수행의 근거를 간접 적용한다. 계획 휴식을 늘린 후 수행을 관찰하는 선택지이며, 장기 유지 효과나 개인의 최적 초 단위 값은 확인되지 않았다."
+    },
+    "supporting_sources": [
+      {
+        "evidence_id": "SUP-SENNA-2011",
+        "doi": "10.1519/JSC.0b013e318212e23b",
+        "url": "https://doi.org/10.1519/JSC.0b013e318212e23b",
+        "title": "The effect of rest interval length on multi and single-joint exercise performance and perceived exertion",
+        "authors": "Senna G et al.",
+        "year": 2011,
+        "goals": [
+          "maintenance",
+          "strength"
+        ],
+        "kinds": [
+          "rest_seconds"
+        ],
+        "topics": [
+          "rest"
+        ],
+        "population": "훈련된 남성 15명",
+        "study_type": "단기 반복 측정 실험",
+        "evidence_level": "단기 반복 측정 실험",
+        "applicability": "유지 목표에서 휴식을 늘려 다음 세션 수행을 비교하는 조건부 선택지로만 전용한다.",
+        "observation": {
+          "sessions": 12,
+          "meaning": "4개 종목에 1·3·5분 휴식 조건, 10RM 부하로 회당 5세트"
+        },
+        "finding": "벤치프레스 반복량은 1분보다 3·5분 조건에서 컸고 3분과 5분 차이는 확인되지 않았다.",
+        "limitations": "장기 유지 효과, 모든 종목에서의 차이 또는 150초 대 180초를 검증하지 않았다.",
+        "policy_use": "유지 목표에서 휴식을 늘려 다음 세션 수행을 비교하는 조건부 선택지로만 전용한다.",
+        "numeric_guidance": null,
+        "knowledge_version": "ai04.2",
+        "policy_version": "ai04-research.2"
+      }
+    ]
   },
   {
     "evidence_id": "SCI-MAINT-2011",
@@ -174,12 +403,23 @@
       "maintenance"
     ],
     "kinds": [
-      "sets",
-      "reps"
+      "sets"
     ],
     "verification": "PubMed 초록 (PMID 21131862)",
-    "knowledge_version": "ai04.1",
-    "url": "https://doi.org/10.1249/MSS.0b013e318207c15d"
+    "knowledge_version": "ai04.2",
+    "url": "https://doi.org/10.1249/MSS.0b013e318207c15d",
+    "policy_version": "ai04-research.2",
+    "observation": {
+      "conditioning_weeks": 16,
+      "maintenance_weeks": 32,
+      "participants": 70,
+      "meaning": "훈련 후 유지 단계의 운동 용량을 줄이거나 중단해 결과를 비교했다."
+    },
+    "policy_use": "유지 목표에서 용량을 줄이는 선택지를 검토한다. 세트 간 휴식 또는 개인별 정확한 반복 범위에 관한 근거로 쓰지 않는다.",
+    "numeric_guidance": null,
+    "direct_directions": {
+      "sets": "decrease"
+    }
   },
   {
     "evidence_id": "SCI-FATIGUE-2013",
@@ -208,7 +448,13 @@
     ],
     "kinds": [],
     "verification": "PubMed 초록 (PMID 23247672)",
-    "knowledge_version": "ai04.1",
-    "url": "https://doi.org/10.1249/MSS.0b013e318279a10a"
+    "knowledge_version": "ai04.2",
+    "url": "https://doi.org/10.1249/MSS.0b013e318279a10a",
+    "policy_version": "ai04-research.2",
+    "observation": {
+      "meaning": "운동선수의 수행과 회복에 대한 합의문. 개인별 진단용 표본 횟수 미제시."
+    },
+    "policy_use": "수행 감소나 정체의 인과 해석을 제한하는 참고 자료다. 단일 로그로 피로를 확정할 수 없다.",
+    "numeric_guidance": null
   }
 ]

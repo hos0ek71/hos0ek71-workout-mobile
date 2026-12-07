@@ -92,6 +92,7 @@ void main() {
           'validation': {
             'status': 'caution',
             'warnings': ['이 변경 수치는 개인별 최적값으로 검증되지 않았습니다.'],
+            'server_evidence_ids': ['fact'],
           },
           'evidence_ids': ['fact'],
           'science_ids': ['study'],
@@ -114,6 +115,7 @@ void main() {
       '벤치프레스 · 계획 휴식 150초 → 180초',
     );
     expect(checkbox, findsOneWidget);
+    expect(find.textContaining('서버가 대조한 기록 · 계획 휴식 150초'), findsOneWidget);
     expect(
       find.descendant(
         of: checkbox,

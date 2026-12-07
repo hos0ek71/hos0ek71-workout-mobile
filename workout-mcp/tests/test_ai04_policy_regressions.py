@@ -1,6 +1,5 @@
 """AI04-R01/R02. Exercise the real synthesis/validation path using server-owned synthetic records."""
 import asyncio
-from copy import deepcopy
 from unittest.mock import patch
 
 import pytest
@@ -150,3 +149,31 @@ def test_r02_unavailable_paper_is_integrity_error_while_unmatched_direction_is_l
     opposite = {**rest('SCI-REST-STRENGTH'), 'after': 60}
     report = assess(snapshot, profile, lambda req: [opposite, order(req)])
     assert [c['kind'] for c in report['candidates']] == ['position'], 'R02_DIRECTIONAL_TRANSFER'
+
+
+def test_r02_mixed_citations_preserve_which_study_supports_the_change():
+    snapshot, profile = _fixture('priority')
+    proposal = {**rest(), 'science': ['SCI-REST-2024', 'SCI-ORDER-2021']}
+    result = assess(snapshot, profile, lambda req: [proposal])
+    candidate, = result['candidates']
+    assert candidate['science_ids'] == proposal['science']
+    assert candidate['validation'].get('research_by_id') == {
+        'SCI-REST-2024': 'direct', 'SCI-ORDER-2021': 'context_only'}, 'R02_MIXED_SUPPORT'
+    assert candidate['validation']['warnings']
+
+
+def test_r01_no_workout_days_is_not_an_observed_zero_dose_but_current_records_can_ground_it():
+    snapshot, profile = _fixture('priority')
+    snapshot['records'] = snapshot['records'][:2]
+    for row, day in zip(snapshot['records'], ['2026-12-01', '2026-12-02']):
+        row['date'] = day
+    def proposal(req, volume_reference):
+        change = volume(req)
+        change['facts'] = fields(req, 't2-sets', 't2-e1-s1-samples', volume_reference)
+        return [change]
+    unobserved = assess(snapshot, profile, lambda req: proposal(req, 'volume-recent-chest-direct'))
+    assert not unobserved['candidates'] and unobserved['findings']['defer'], 'R01_NO_HISTORY_IS_NOT_ZERO'
+    observed = assess(snapshot, profile, lambda req: proposal(req, 'volume-current_week-chest-direct'))
+    candidate, = observed['candidates']
+    assert candidate['validation']['observed_four_week_direct_sets']['recent'] is None
+    assert candidate['validation']['warnings'], 'R01_PARTIAL_CURRENT_WEEK'

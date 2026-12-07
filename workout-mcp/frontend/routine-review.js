@@ -310,8 +310,14 @@ function showReport(data) {
     if (Number.isInteger(candidate.priority)) description.append(element('small', '추천 순위 · ' + candidate.priority));
     description.append(element('small', candidate.reason));
     if (candidate.uncertainty) description.append(element('small', candidate.uncertainty));
+    for (const warning of candidate.validation?.warnings || []) {
+      description.append(element('small', '검토 시 주의 · ' + warning));
+    }
     const citations = (candidate.evidence_ids || []).map(id => evidence.get(id)).filter(Boolean);
     if (citations.length) description.append(element('small', citations.join(' · ')));
+    for (const id of candidate.validation?.server_evidence_ids || []) {
+      if (evidence.has(id)) description.append(element('small', '서버가 대조한 기록 · ' + evidence.get(id)));
+    }
     for (const id of candidate.science_ids || []) {
       const card = papers.get(id);
       if (card) description.append(paperLink(card));

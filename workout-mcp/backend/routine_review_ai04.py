@@ -21,12 +21,15 @@ SYSTEM = """너는 건강한 성인을 위한 합성 운동 루틴 점검을 돕
 도구를 호출하지 않고 keep,directions,defer,changes 배열만 있는 JSON 객체 하나를 작성한다.
 keep/directions/defer 항목은 reason,uncertainty,facts,science 필드를 가진다. 근거 없는 보류에서만
 facts,science가 비어도 된다. 다른 항목에는 요청에 제공된 사실과 연구를 인용한다.
-facts는 정확히 id,value,unit을 원본과 일치시키고 science는 evidence_id를 담은 목록이다.
+facts는 id,value,unit을 원본과 일치시킨다. science에는 제공된 카드 최상위 evidence_id만 쓴다.
+context_sources의 개별 논문과 주 연구를 구별하고 보조 문헌의 수치나 결과를 주 연구가 보고했다고 쓰지 않는다.
 changes의 각 항목은 고유 key, target(별칭), kind, after, priority(중복 없는 양의 정수),
 facts,science,reason,uncertainty,requires(선행 key 목록)를 갖는다. before는 서버에서 구한다.
 sets,reps(하한·상한 쌍),rest_seconds,position만 선택 변경에 넣는다. 관련 대상 자신의 사실을 인용한다.
-운동량 증가에는 관련 모든 기구의 비교 표본 및 해당 주동근 최근 직접 세트 사실과 볼륨 연구를
-인용한다. 종목 추가·삭제·교체·주간 배치는 directions에서만 논의한다. 원인·수치를 만들지 말고
+facts의 observed는 기록, planned는 계획, derived는 서버가 계산·분류한 지표다.
+운동량 증가에는 관련된 각 기구의 같은 조건 수행 비교값, 현재 목표와 최근 직접 세트, 적용 가능한
+볼륨 연구를 인용한다. 표본 수만으로 수행의 변화를 판단하지 않는다. 직접·간접 연구의 적용 범위를
+구별하고 간접 적용에는 한계를 명시한다. 네가 제안한 개인 설정값을 연구가 입증한 최적값으로 쓰지 않는다. 종목 추가·삭제·교체·주간 배치는 directions에서만 논의한다. 원인·수치를 만들지 말고
 구체적인 사실 값과 문헌은 인용으로 표현한다. 짧게 작성하고 변경이 없으면 changes는 빈 목록이다."""
 
 
@@ -44,6 +47,17 @@ def recommendation_mode():
 def envelope(report, source, status, error=None):
     return {**report, 'source': 'model' if source.startswith('gemma_') else 'local',
             'recommendation': {'source': source, 'status': status, 'error_code': error}}
+
+
+def model_request(projection):
+    """Build the exact provider request used for inference and offline experiment sealing."""
+    template = ChatPromptTemplate.from_messages([('system', SYSTEM), ('human', '{evidence}')])
+    messages = template.format_messages(evidence=json.dumps(projection.model, ensure_ascii=False,
+                                                             sort_keys=True, separators=(',', ':'), allow_nan=False))
+    return {'model': MODEL, 'temperature': 0, 'max_tokens': 512, 'stream': False,
+            'chat_template_kwargs': {'enable_thinking': False}, 'response_format': {'type': 'json_object'},
+            'messages': [{'role': role, 'content': msg.content}
+                         for role, msg in zip(('system', 'user'), messages)]}
 
 
 async def _evaluate(case, transport, mode, live, deadline):
@@ -71,13 +85,7 @@ async def _evaluate(case, transport, mode, live, deadline):
 
         source = 'gemma_live' if live else 'gemma_mock'
         projection = project(snapshot, profile, report)
-        template = ChatPromptTemplate.from_messages([('system', SYSTEM), ('human', '{evidence}')])
-        messages = template.format_messages(evidence=json.dumps(projection.model, ensure_ascii=False,
-                                                                 separators=(',', ':'), allow_nan=False))
-        body = {'model': MODEL, 'temperature': 0, 'max_tokens': 512, 'stream': False,
-                'chat_template_kwargs': {'enable_thinking': False}, 'response_format': {'type': 'json_object'},
-                'messages': [{'role': role, 'content': msg.content}
-                             for role, msg in zip(('system', 'user'), messages)]}
+        body = model_request(projection)
         try:
             remaining = min(5, deadline - monotonic())
             if remaining <= 0:

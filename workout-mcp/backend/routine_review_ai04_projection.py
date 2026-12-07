@@ -27,7 +27,7 @@ class Projection:
     def display_axes(self, axes, cited):
         result = []
         for axis in axes:
-            added = [{'id': key, 'text': self.evidence_text[key]} for key in self.model['axes'][axis['axis']]['facts']
+            added = [{**self.facts[key], 'text': self.evidence_text[key]} for key in self.model['axes'][axis['axis']]['facts']
                      if key in cited]
             result.append({**axis, 'evidence': axis['evidence'] + added,
                            'evidence_ids': axis['evidence_ids'] + [e['id'] for e in added]})
@@ -45,8 +45,8 @@ def project(snapshot, profile, report):
     facts, targets, evidence_text = {}, {}, {}
     wire_targets = []
 
-    def fact(axis, key, value, unit, origin, *, target=None, caption, display=None):
-        item = {'id': key, 'axis': axis, 'origin': origin, 'value': value, 'unit': unit}
+    def fact(axis, key, value, unit, origin, *, basis='workout_records', target=None, caption, display=None):
+        item = {'id': key, 'axis': axis, 'origin': origin, 'basis': basis, 'value': value, 'unit': unit}
         if target:
             item['target'] = target
         facts[key] = item
@@ -58,13 +58,22 @@ def project(snapshot, profile, report):
     def days_ago(value):
         return (today - date.fromisoformat(value)).days
 
+    weekly_plan = profile.get('weekly_plan')
+    composition_scope = 'weekly_plan' if weekly_plan else 'saved_routines'
     config = values['composition']
     axes['composition']['samples'] = config['total']
     for field in ('mapped', 'total'):
-        fact('composition', f'composition-{field}', config[field], 'exercises', 'planned',
+        fact('composition', f'composition-{field}', config[field], 'exercises', 'derived', basis=composition_scope,
              caption='주동근 분류 완료 종목 수' if field == 'mapped' else '범위 내 전체 종목 수')
     axes['composition']['patterns'] = config['patterns']
-    axes['composition']['scope'] = 'weekly_plan' if profile.get('weekly_plan') else 'saved_routines'
+    axes['composition']['scope'] = composition_scope
+    record_aggregate = {'origin': 'derived', 'basis': 'workout_records'}
+    plan_aggregate = {'origin': 'derived', 'basis': 'weekly_plan'}
+    axes['composition']['origins'] = {'patterns': {'origin': 'derived', 'basis': composition_scope}}
+    axes['frequency']['origins'] = {'by_muscle': record_aggregate, 'planned_sessions': plan_aggregate}
+    axes['volume']['origins'] = {'planned_weekly': plan_aggregate, 'selected_routine_sessions': plan_aggregate}
+    planned_sessions = weekly_plan.count(snapshot['routine']) if weekly_plan else None
+    axes['volume']['selected_routine_sessions'] = planned_sessions
     period_labels = {'previous': '이전 완료 4주', 'recent': '최근 완료 4주', 'current_week': '진행 중인 주'}
     for axis in ('volume', 'frequency', 'balance'):
         axes[axis].update(period='relative_days_before_today',
@@ -75,23 +84,24 @@ def project(snapshot, profile, report):
         freq = values['frequency'][window]
         windows[window] = [days_ago(volume['start']), days_ago(volume['end'])]
         fact('frequency', f'frequency-{window}-days', freq['recorded_days'], 'days',
-             'observed', caption=f'{label} · 운동한 날짜 수')
+             'derived', caption=f'{label} · 운동한 날짜 수')
         for muscle, title in metrics.MUSCLES.items():
             for field, name, suffix in [('direct_sets', '직접', 'direct'), ('assisting_sets', '보조', 'assisting')]:
                 if volume[field][muscle] or (window == 'recent' and suffix == 'direct'):
                     fact('volume', f'volume-{window}-{muscle}-{suffix}', volume[field][muscle],
-                         'sets', 'observed', caption=f'{label} · {title} {name} 세트')
+                         'sets', 'derived', caption=f'{label} · {title} {name} 세트')
         axes['frequency'].setdefault('by_muscle', {})[window] = {
             k: freq[k] for k in ('days_by_muscle', 'direct_days_by_muscle', 'intervals_days')}
     axes['volume']['week_ranges'] = axes['frequency']['week_ranges'] = windows
     axes['volume']['planned_weekly'] = values['volume']['planned_weekly']
     axes['frequency']['planned_sessions'] = values['frequency']['planned_sessions_by_muscle']
     fact('balance', 'balance-recent-direct', values['balance']['observed_direct_sets'], 'sets',
-         'observed', caption='최근 완료 4주 · 전체 직접 세트')
+         'derived', caption='최근 완료 4주 · 전체 직접 세트')
     series = values['progression']['series']
     coverage = values['progression']['coverage']
     axes['progression'].update(period='relative_to_last_session', samples=sum(s['comparable_samples'] for s in series),
                                unit='comparable_sessions', signals=sorted({s['status'] for s in series}))
+    axes['progression']['origins'] = {'signals': record_aggregate, 'samples': record_aggregate}
     exercises = next(r['exercises'] for r in snapshot['routines'] if r['id'] == snapshot['routine'])
     axes['targets']['samples'] = len(exercises)
     for number, ex in enumerate(exercises, 1):
@@ -109,32 +119,48 @@ def project(snapshot, profile, report):
             for i, s in enumerate((s for s in series if s['exercise'] == ex['name'] and
                                    s['equipment_id'] == option['id']), 1):
                 segment = f'{equip}-s{i}'
-                for suffix, field, unit, label in [('status', 'status', 'trend', '수행 추세'),
-                                                  ('samples', 'comparable_samples', 'sessions', '같은 조건 표본'),
-                                                  ('reps', 'last_reps', 'reps', '최근 세트별 반복'),
-                                                  ('load', 'last_load', 'load_display', '최근 중량')]:
-                    fact('progression', f'{segment}-{suffix}', s[field], unit, 'observed', target=alias,
+                for suffix, field, unit, origin, label in [
+                    ('status', 'status', 'trend', 'derived', '수행 추세'),
+                    ('samples', 'comparable_samples', 'sessions', 'derived', '같은 조건 표본'),
+                    ('reps', 'last_reps', 'reps', 'observed', '최근 세트별 반복'),
+                    ('load', 'last_load', 'load_display', 'observed', '최근 중량'),
+                ]:
+                    if suffix == 'load' and s['kind'] == 'unweighted':
+                        continue
+                    fact('progression', f'{segment}-{suffix}', s[field], unit, origin, target=alias,
                          caption=f"{ex['name']} · {s['equipment'] or '기본'} · {s['last_date']} · {label}",
                          display=s['label'] if suffix == 'status' else None)
-                if s['status'] in ('up', 'down', 'hold', 'stall'):
-                    totals = s['recent_segment_totals']
-                    fact('progression', f'{segment}-comparison', totals[-6:] if len(totals) >= 6 else totals[-4:],
+                totals = s['recent_segment_totals']
+                assessed = s['status'] in ('up', 'down', 'hold', 'stall')
+                comparison_id = None
+                if (s['kind'] in ('weighted', 'bodyweight') and s['unit_class'] != 'unspecified'
+                        and (assessed or s['status'] in ('adapting', 'collecting', 'weight_up'))
+                        and len(totals) >= 2):
+                    # Keep the same samples as progress for a classified trend. A pair
+                    # is two actual observations and does not by itself establish a trend.
+                    sample = totals[-4:] if assessed and len(totals) < 6 else totals
+                    comparison_id = f'{segment}-comparison'
+                    fact('progression', comparison_id, sample,
                          'total_reps_per_session', 'derived', target=alias,
-                         caption=f"{ex['name']} · 같은 중량·목표 세트 추세 비교 구간의 세션별 총반복")
+                         caption=f"{ex['name']} · 같은 중량·목표 세트 비교 구간의 세션별 총반복")
                 rows.append({'id': segment, 'unit_class': s['unit_class'], 'kind': s['kind'],
+                             'comparison_fact': comparison_id,
                              'window_days_ago': [days_ago(s['window_start']), days_ago(s['last_date'])],
                              'routine_version_known': s['version_known']})
             tracks.append((state, [r['id'] for r in rows]))
             equipment.append({'id': equip, 'coverage': state, 'series': rows})
         for kind, old in before.items():
             key = 'rest' if kind == 'rest_seconds' else kind
-            fact('targets', f'{alias}-{key}', old, FIELD_UNITS[kind], 'planned', target=alias,
+            fact('targets', f'{alias}-{key}', old, FIELD_UNITS[kind], 'planned', basis='routine_targets', target=alias,
                  caption=f"{ex['name']} · {FIELD_LABELS[kind]}")
         muscle = group[0] if group else None
         wire_targets.append({'id': alias, 'base_version': snapshot['base_version'], **before,
                              'primary': muscle, 'assisting': list(group[1]) if group else [],
                              'movement': group[2] if group else None, 'equipment': equipment})
-        targets[alias] = {'name': ex['name'], 'before': before, 'tracks': tracks, 'muscle': muscle}
+        targets[alias] = {'name': ex['name'], 'before': before, 'tracks': tracks, 'muscle': muscle,
+                          'planned_sessions': planned_sessions}
+    axes['progression']['comparable'] = any(row['comparison_fact'] for t in wire_targets
+                                            for eq in t['equipment'] for row in eq['series'])
     limits = {kind: list(LIMITS[kind]) for kind in KINDS if kind != 'position'}
     limits['position'] = [1, len(exercises)]
     selected = select_science(profile['goal'], axes, KINDS)

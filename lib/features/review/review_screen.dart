@@ -373,8 +373,14 @@ class _ReviewScreenState extends State<ReviewScreen> {
               if (c['priority'] is int) '추천 순위 · ${c['priority']}',
               c['reason'] as String,
               if (c['uncertainty'] is String) c['uncertainty'] as String,
+              if (c['validation'] case final Map validation)
+                for (final warning in lines(validation['warnings']))
+                  '검토 시 주의 · $warning',
               for (final id in lines(c['evidence_ids']))
                 if (evidence[id] != null) evidence[id]!,
+              if (c['validation'] case final Map validation)
+                for (final id in lines(validation['server_evidence_ids']))
+                  if (evidence.containsKey(id)) '서버가 대조한 기록 · ${evidence[id]}',
               for (final id in lines(c['science_ids']))
                 if (papers[id] is String) papers[id] as String,
               if (lines(c['requires']).isNotEmpty)

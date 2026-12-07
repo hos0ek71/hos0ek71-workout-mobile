@@ -155,3 +155,35 @@ def test_r04_integrity_rejection_keeps_only_bounded_precheck_diagnostics(sealed,
         assert audit['unverified_science'] == 1 and audit['unverified_facts'] == 1
         assert row['after_validation']['accepted'] == 0
     assert not any(secret_marker in path.read_text() for path in (tmp_path/'results').rglob('*.json'))
+
+
+def test_r04_private_trace_links_each_submitted_change_to_its_disposition(sealed, monkeypatch, tmp_path):
+    async def local_response(self, body, timeout):
+        dto = json.loads(body['messages'][-1]['content'])
+        study = 'SCI-REST-2024' if dto['goal'] == 'hypertrophy' else 'SCI-REST-STRENGTH'
+        # Case has one comparable observation. Order can be offered; rest is withheld.
+        hold = {**rest(study), 'key':'model_suggested_rest', 'priority':2}
+        move = {**rest('SCI-ORDER-2021'), 'key':'model_suggested_order', 'kind':'position',
+                'after':1, 'priority':1, 'facts':[{'id':'t2-position','unit':'position','value':2}]}
+        return {'choices':[{'finish_reason':'stop','message':{'content':json.dumps(reply(hold, move))}}],
+                'usage':{'prompt_tokens':100,'completion_tokens':10}}
+    monkeypatch.setattr(CloudflareTransport, 'complete', local_response)
+    receipt = asyncio.run(evaluation.run_live(sealed['id'], used_today=0, state_dir=tmp_path/'results'))
+    for row in receipt['rows']:
+        assert row['after_validation']['accepted'] == row['after_validation']['withheld'] == 1
+        assert row['before_validation']['changes'][0]['kind'] == 'rest_seconds'
+        assert row['after_validation'].get('dispositions') == ['withheld','accepted']
+    packet = (tmp_path/'results'/sealed['id']/'grading-packets.json').read_text()
+    assert 'model_suggested' not in packet and 'before_validation' not in packet
+
+
+def test_r04_blind_free_text_keeps_reason_when_author_names_its_engine():
+    payload = reply(rest())
+    payload['changes'][0]['reason'] = 'Gemma가 제시한 조건부 조정입니다.'
+    note_field = note('PYTHON 기준선에서도 확인할 수 있습니다.', '젬마의 확신은 낮습니다.',
+                      payload['changes'][0]['facts'][0], 'SCI-REST-2024')
+    payload['keep'] = [note_field]
+    packet = packet_for(payload)
+    assert '조건부 조정' in packet['changes'][0]['reason'] and '확신은 낮습니다' in packet['keep'][0]['uncertainty']
+    text = evaluation.encoded(packet).decode().lower()
+    assert not any(name in text for name in ('gemma', 'python', '젬마'))

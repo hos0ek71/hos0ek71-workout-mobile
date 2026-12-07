@@ -4,6 +4,7 @@ from graphlib import CycleError, TopologicalSorter
 
 from .agent_provider import strict_json
 from .routine_review_ai04_projection import KINDS
+from .routine_review_science import change_research
 
 
 class InvalidRecommendation(ValueError):
@@ -95,29 +96,114 @@ def proposed_value(kind, value, projection):
     return value
 
 
-def insufficient_reason(target, kind, after, refs, projection):
-    # Clinical quality is graded separately. Only identifiable missing prerequisites
-    # withhold a structurally valid change from the selectable set.
-    if kind == 'position':
-        if not target['muscle']:
-            return '분류되지 않은 운동의 배치 근거를 먼저 확인해야 합니다.'
-        return None
-    tracks = target['tracks']
-    if any(status != 'comparable' or not segments for status, segments in tracks):
-        return '관련 기구별로 비교할 수 있는 수행 기록이 부족합니다.'
-    before = target['before'][kind]
-    increases_volume = (kind == 'sets' and after > before or
-                        kind == 'reps' and any(new > old for new, old in zip(after, before)))
-    if increases_volume:
-        evidence = set(refs['evidence_ids'])
-        all_segments = [s for _, series in tracks for s in series]
-        if not all(any(key.startswith(s + '-') for key in evidence) for s in all_segments):
-            return '운동량을 늘리려면 같은 기구와 조건에서 관찰한 수행 근거가 필요합니다.'
-        muscle = target['muscle']
-        if (f'volume-recent-{muscle}-direct' not in evidence or
-                not any('volume' in projection.papers[p]['axes'] for p in refs['science_ids'])):
-            return '운동량을 늘리려면 해당 부위의 관찰된 직접 세트와 관련 연구 근거가 필요합니다.'
+def volume_context(target, kind, after, projection, checked):
+    """Single proposed edit. Four-week recorded totals and a weekly plan have separate units."""
+    muscle = target['muscle']
+    volumes = {}
+    for period in ('previous', 'recent'):
+        days = projection.facts[f'frequency-{period}-days']['value']
+        evidence_id = f'volume-{period}-{muscle}-direct'
+        entry = projection.facts.get(evidence_id)
+        # Missing historical coverage cannot establish a zero-dose baseline.
+        volumes[period] = entry['value'] if entry and days else None
+        if volumes[period] is not None:
+            checked['server_evidence_ids'].append(evidence_id)
+    checked['observed_four_week_direct_sets'] = volumes
+    if volumes['recent'] is None:
+        checked['warnings'].append('최근 완료 4주 직접 세트의 관찰 근거가 부족해 진행 중인 주의 기록만 사용합니다.')
+
+    sessions = target['planned_sessions']
+    plan = projection.model['axes']['volume']['planned_weekly']
+    checked['weekly_direct_sets'] = None
+    if sessions is None or plan is None:
+        checked['warnings'].append('주간 계획이 없어 이 변경의 부위별 주당 직접 세트를 계산할 수 없습니다.')
+        return
+    before = plan['direct_sets'][muscle]
+    extra_sets = after - target['before']['sets'] if kind == 'sets' else 0
+    estimate = before + sessions * extra_sets
+    checked['weekly_direct_sets'] = {'before': before, 'after': estimate, 'muscle': muscle,
+                                     'routine_sessions': sessions, 'scope': 'this_change_only'}
+    if not sessions:
+        checked['warnings'].append('선택한 루틴은 입력된 주간 계획에 없어 계획상 주당 직접 세트 변화가 없습니다.')
+    if estimate > before and volumes['recent'] is not None and estimate * 4 > volumes['recent']:
+        checked['warnings'].append(
+            f"이 변경만 적용하면 해당 부위의 계획은 주당 직접 {before}→{estimate}세트입니다. "
+            f"최근 완료 4주에 기록된 직접 {volumes['recent']}세트의 주평균을 넘습니다. "
+            "기록 누락과 수행·회복 반응을 함께 확인하세요.")
+    if kind == 'reps':
+        checked['warnings'].append('계획 반복 범위 조정으로 실제 달성 반복수나 주당 직접 세트 수가 늘었다고 판단할 수 없습니다.')
+
+
+def check_performance(target, refs, projection, checked):
+    """Follow a cited performance observation to one eligible recent series per track."""
+    evidence = set(refs['evidence_ids'])
+    for coverage, series in target['tracks']:
+        if coverage not in ('comparable', 'insufficient') or not series:
+            return '관련 기구별로 같은 단위·중량·목표 세트에서 비교할 수행 기록이 부족합니다.'
+        for segment in series:
+            comparison = segment + '-comparison'
+            trend = projection.facts[segment + '-status']['value']
+            totals = projection.facts.get(comparison)
+            if (not totals or len(totals['value']) < 2 or trend not in
+                    ('up', 'down', 'hold', 'stall', 'collecting', 'adapting', 'weight_up')):
+                return '같은 중량·목표 세트에서 서로 비교할 최근 수행 기록이 부족합니다.'
+            # Existing sample-count citations refer to a specific series. Resolve them to
+            # actual totals on the server, preserving model and server provenance separately.
+            if not evidence.intersection(segment + '-' + suffix for suffix in
+                                         ('comparison', 'samples', 'reps')):
+                return '변경 대상의 각 기구에 대해 같은 조건의 실제 수행 근거를 인용해야 합니다.'
+            checked['server_evidence_ids'].append(comparison)
+            if trend in ('adapting', 'weight_up', 'collecting'):
+                limit = '현재 중량에서 관찰된 수행을 비교할 수 있으나 장기 추세 또는 수행 하락을 단정할 수 없습니다.'
+                if limit not in checked['warnings']:
+                    checked['warnings'].append(limit)
     return None
+
+
+def assess_change(target, kind, after, refs, projection):
+    before = target['before'][kind]
+    goal = projection.model['goal']
+    papers = [projection.papers[key] for key in refs['science_ids']]
+    matches = [(card, change_research(card, goal, kind, before=before, after=after)) for card in papers]
+    direct = any(match == 'direct' for _, match in matches)
+    indirect = [card for card, match in matches if match == 'indirect']
+    checked = {'status': 'pass', 'policy_version': 'ai04.policy.2', 'server_evidence_ids': [],
+               'research_support': 'direct' if direct else 'indirect' if indirect else None,
+               'research_by_id': {card['evidence_id']: level or 'context_only' for card, level in matches},
+               'warnings': []}
+    reason = None
+    if not direct and not indirect:
+        reason = '인용한 연구에서 이 목표·변경 종류·방향에 적용할 근거를 찾을 수 없습니다.'
+    else:
+        checked['warnings'].extend(card['transfer_limitations'][goal] for card in indirect)
+        for card, level in matches:
+            if not level:
+                checked['warnings'].append(f"‘{card['title']}’은 이 변경에 대한 연구 근거로 사용할 수 없습니다.")
+    increases = ((kind == 'sets' and after > before) or
+                 (kind == 'reps' and any(new > old for new, old in zip(after, before))))
+    if not reason and increases:
+        muscle = target['muscle']
+        cited_recorded_volume = any(
+            f'volume-{period}-{muscle}-direct' in refs['evidence_ids']
+            and projection.facts[f'frequency-{period}-days']['value'] > 0
+            for period in ('recent', 'current_week'))
+        if not muscle or not cited_recorded_volume:
+            reason = '운동량을 늘리려면 운동일이 실제 기록된 기간의 해당 부위 직접 세트 근거가 필요합니다.'
+        elif not any(match and 'volume' in card['topics'] for card, match in matches):
+            reason = '운동량을 늘리려면 이 변경에 적용되는 운동량 연구를 인용해야 합니다.'
+        else:
+            reason = check_performance(target, refs, projection, checked)
+            if not reason:
+                volume_context(target, kind, after, projection, checked)
+    elif not reason and kind == 'position':
+        if not target['muscle']:
+            reason = '분류되지 않은 운동의 배치 근거를 먼저 확인해야 합니다.'
+    elif not reason and any(coverage != 'comparable' or not segments for coverage, segments in target['tracks']):
+        reason = '관련 기구별로 비교할 수 있는 수행 기록이 부족합니다.'
+    if kind == 'rest_seconds' and not reason:
+        checked['warnings'].append('인용 연구는 휴식 조정의 배경입니다. 제안한 초 단위 값은 개인의 최적 휴식으로 검증되지 않았습니다.')
+    checked['status'] = 'defer' if reason else 'caution' if checked['warnings'] else 'pass'
+    return checked, reason
 
 
 def resolve(output, projection, report):
@@ -150,7 +236,7 @@ def resolve(output, projection, report):
         dependencies[key] = identifiers(row['requires'])
         candidates[key] = {'id': key, 'kind': kind, 'exercise': target['name'], 'before': before,
                            'after': after, 'priority': priority, 'requires': dependencies[key], **refs}
-        reason = insufficient_reason(target, kind, after, refs, projection)
+        candidates[key]['validation'], reason = assess_change(target, kind, after, refs, projection)
         if reason:
             withheld[key] = reason
 
@@ -164,10 +250,12 @@ def resolve(output, projection, report):
             withheld[key] = '이 변경에 필요한 선행 변경의 근거가 부족합니다.'
         if key in withheld:
             c = candidates[key]
+            c['validation']['status'] = 'defer'
             findings['defer'].append({'reason': withheld[key], 'uncertainty': c['uncertainty'],
                                       'evidence_ids': c['evidence_ids'], 'science_ids': c['science_ids']})
     selected = sorted((c for k, c in candidates.items() if k not in withheld), key=lambda c: c['priority'])
     displayed = selected + [item for group in findings.values() for item in group]
+    cited_facts_by_server = {key for c in candidates.values() for key in c['validation']['server_evidence_ids']}
     cited_studies = {key for row in displayed for key in row['science_ids']}
     cited_facts = {key for row in displayed for key in row['evidence_ids']}
     if selected:
@@ -177,8 +265,10 @@ def resolve(output, projection, report):
         status = 'insufficient_data'
     else:
         status = 'no_change'
-    return status, {**report, 'axes': projection.display_axes(report['axes'], cited_facts),
+    return status, {**report, 'axes': projection.display_axes(report['axes'], cited_facts | cited_facts_by_server),
                     'candidates': selected, 'findings': findings,
+                    'withheld_changes': [{**c, 'withheld_reason': withheld[k]}
+                                         for k, c in candidates.items() if k in withheld],
                     'keep': [n['reason'] for n in findings['keep']],
                     'advice': [n['reason'] for n in findings['directions']],
                     'uncertain': report['uncertain'] + [n['reason'] for n in findings['defer']],

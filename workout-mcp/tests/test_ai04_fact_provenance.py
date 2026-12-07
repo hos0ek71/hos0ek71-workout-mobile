@@ -31,6 +31,9 @@ def test_r05_new_load_separates_recorded_sets_plan_and_interpretation(monkeypatc
     }
     assert {key: (facts[key]['value'], facts[key]['origin']) for key in expected} == expected
     assert 't2-e1-s1-comparison' not in facts
+    exercise = next(row for row in request['targets'] if row['id'] == 't2')
+    assert exercise['equipment'][0]['series'][0].get('comparison_fact') is None
+    assert request['axes']['progression']['comparable'] is False
     assert request['missing']['actual_rest'] and request['missing']['actual_sequence']
 
 
@@ -47,8 +50,13 @@ def test_r05_calculated_frequency_volume_and_plan_have_separate_bases(monkeypatc
     assert meta['origins']['by_muscle'] == {'origin': 'derived', 'basis': 'workout_records'}
     assert meta['origins']['planned_sessions']['basis'] == 'weekly_plan'
     assert meta['by_muscle']['recent']['intervals_days']['chest']
+    assert request['axes']['volume'].get('selected_routine_sessions') == 1
+    assert request['axes']['progression']['comparable'] is True
+    series = request['targets'][1]['equipment'][0]['series'][0]
+    assert series.get('comparison_fact') == 't2-e1-s1-comparison'
     profile['weekly_plan'] = []
     absent, facts = capture(monkeypatch, snapshot, profile)
     assert facts['composition-total']['basis'] == 'saved_routines'
     assert absent['axes']['volume']['planned_weekly'] is None
+    assert absent['axes']['volume'].get('selected_routine_sessions') is None
     assert absent['axes']['frequency']['planned_sessions'] is None

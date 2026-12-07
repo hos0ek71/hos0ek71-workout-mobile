@@ -17,7 +17,11 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'workout-mcp'))
 from backend.agent_provider import CloudflareTransport, MODEL, ProviderError
 from backend.routine_review_holdout import GOALS, _bind_live_case, approved_manifest, expand_recipe
-from backend.routine_review_synthesis import _fixture, evaluate_fixture
+from backend.routine_review_ai04 import model_request
+from backend.routine_review_ai04_projection import project
+from backend.routine_review_analysis import analyze
+from backend.routine_review_synthesis import EXPERIMENT_CASES, _fixture, evaluate_fixture
+from .ai04_packets import postcheck_summary, precheck_summary, public_answer
 from .ai04_validator import validate_development_cases
 
 VALID = {'recommended', 'no_change', 'insufficient_data'}
@@ -32,8 +36,8 @@ def utc_day():
 
 def config_digest():
     files = list((ROOT / 'workout-mcp/backend').glob('*.py'))
-    files += [ROOT / 'workout-mcp/backend/routine_review_science.json', Path(__file__),
-              HERE / 'ai04_validator.py', HERE / 'ai04_grading.py']
+    files += list((ROOT / 'workout-mcp/backend').glob('routine_review_science*.json'))
+    files += [Path(__file__), HERE / 'ai04_validator.py', HERE / 'ai04_grading.py', HERE / 'ai04_packets.py']
     files.extend(sorted((ROOT / 'workout-mcp/config').rglob('*.json')))
     digest = hashlib.sha256()
     for path in sorted(files):
@@ -66,6 +70,15 @@ def encoded(value):
                       separators=(',', ':')).encode()
 
 
+def prompt_fingerprint(snapshot, profile, *, max_prompt_tokens=None):
+    """Run the inference preparation, including LangGraph, without opening a transport."""
+    report = analyze(snapshot, profile, recommend=False)
+    body = model_request(project(snapshot, profile, report))
+    if max_prompt_tokens is not None and prompt_upper_bound(body) > max_prompt_tokens:
+        raise ValueError('sealed prompt exceeds approved upper bound')
+    return hashlib.sha256(encoded(body)).hexdigest()
+
+
 def preflight(plan, used_today, account):
     cases = plan['cases']
     budget = plan['budget']
@@ -89,42 +102,24 @@ def preflight(plan, used_today, account):
         raise ValueError('incomplete sealed case or rubric')
     if len({r['id'] for r in cases}) != len(cases):
         raise ValueError('repeated sealed case ID')
-    recipes = [expand_recipe(r['recipe']) for r in cases]
-    from backend.routine_review_synthesis import CASES
-    development = {encoded(_fixture(case)) for case in (*CASES, 'priority-strength', 'priority-maintenance',
-                                                         'decline-strength')}
-    # Ignore ID and date/order of input records when checking for renamed development cases.
-    def signature(value):
-        snapshot, profile = value
-        return encoded([snapshot['routine'], profile, sorted(
-            ((r['date'], r['exercise'], r.get('equipment_id', ''), r['record']) for r in snapshot['records']),
-            key=encoded)])
-    known = {signature(json.loads(raw)) for raw in development}
-    signatures = [signature(recipe) for recipe in recipes]
-    counts = Counter(profile['goal'] for _, profile in recipes)
-    if set(counts) != set(GOALS) or len(set(counts.values())) != 1 or len(set(signatures)) != len(cases) or known.intersection(signatures):
-        raise ValueError('holdout contains duplicates, development cases or unbalanced goals')
+    known = {prompt_fingerprint(*_fixture(case)) for case in EXPERIMENT_CASES}
+    sealed = set()
+    counts = Counter()
+    for row in cases:
+        snapshot, profile = expand_recipe(row['recipe'])
+        digest = prompt_fingerprint(snapshot, profile, max_prompt_tokens=budget['max_prompt_tokens'])
+        if digest in known or digest in sealed:
+            raise ValueError('holdout duplicates a development or sealed model input: ' + row['id'])
+        sealed.add(digest)
+        counts[profile['goal']] += 1
+    if set(counts) != set(GOALS) or len(set(counts.values())) != 1:
+        raise ValueError('holdout contains unbalanced goals')
     return per_call
 
 
 def prompt_upper_bound(body):
     # Conservative fixed-tokenizer bound plus template overhead for this two-message prompt.
     return sum(len(m['content'].encode()) for m in body['messages']) + 512
-
-
-async def check_sealed_prompt_sizes(plan):
-    class MeasureOnly:
-        size = None
-
-        async def complete(self, body, timeout):
-            self.size = prompt_upper_bound(body)
-            raise ProviderError()
-
-    for case in plan['cases']:
-        capture = MeasureOnly()
-        await evaluate_fixture(plan['id'] + '/' + case['id'], capture, mode='gemma')
-        if capture.size is None or capture.size > plan['budget']['max_prompt_tokens']:
-            raise ValueError('sealed prompt exceeds approved upper bound')
 
 
 class MeasuredTransport(CloudflareTransport):
@@ -135,6 +130,8 @@ class MeasuredTransport(CloudflareTransport):
         self.attempted = False
         self.admitted_case = None
         self.structured = False
+        self.before_validation = None
+        self.proposal_keys = []
         self.usage = {}
         self.stop = None
 
@@ -159,25 +156,10 @@ class MeasuredTransport(CloudflareTransport):
             self.usage = {key: usage[key] for key in ('prompt_tokens', 'completion_tokens')}
             if usage['prompt_tokens'] > b['max_prompt_tokens'] or usage['completion_tokens'] > b['max_output_tokens']:
                 self.stop = 'usage_exceeds_bound'
-        # Record only the shape signal; never persist provider response text.
-        from backend.routine_review_ai04_validation import InvalidRecommendation, parse_completion
-        try:
-            parse_completion(output)
-            self.structured = True
-        except InvalidRecommendation:
-            pass
+        # Diagnostic evidence stays separate from the blinded answers.
+        self.before_validation, self.proposal_keys = precheck_summary(output, body)
+        self.structured = self.before_validation['structured']
         return output
-
-
-def public_answer(report):
-    # Both arms have the same DTO keys. Keep patch facts and server-rendered evidence
-    # for the graders, omitting recommendation mode and variable alias/analysis identifiers.
-    fields = ('kind', 'before', 'after', 'exercise', 'reason', 'uncertainty', 'evidence_ids', 'science_ids')
-    return {'keep': report.get('keep', []), 'advice': report.get('advice', []),
-            'uncertain': report.get('uncertain', []),
-            'changes': [{k: c[k] for k in fields if k in c} for c in report['candidates']],
-            'facts': [item for axis in report['axes'] for item in axis['evidence']],
-            'science': report.get('science_evidence', [])}
 
 
 def save(path, obj):
@@ -190,7 +172,6 @@ async def run_live(experiment, *, used_today, state_dir=None):
     plan = approved_manifest(experiment)  # no approved experiments are shipped
     account = os.getenv('CLOUDFLARE_ACCOUNT_ID', '')
     per_call = preflight(plan, used_today, account)
-    await check_sealed_prompt_sizes(plan)
     token = os.getenv('CLOUDFLARE_API_TOKEN')
     if not token:
         raise ValueError('missing experiment credential')
@@ -220,7 +201,9 @@ async def run_live(experiment, *, used_today, state_dir=None):
         report = await evaluate_fixture(name, transport, mode='gemma', live=True)
         row.update(status=report['recommendation']['status'] if transport.attempted else 'not_attempted',
                    error_code=report['recommendation']['error_code'], attempted=transport.attempted,
-                   structured=transport.structured, latency_ms=round((monotonic()-start)*1000, 2),
+                   structured=transport.structured, before_validation=transport.before_validation,
+                   after_validation=postcheck_summary(report, transport.proposal_keys),
+                   latency_ms=round((monotonic()-start)*1000, 2),
                    **transport.usage)
         # Graders see a shuffled left/right pair. The rubric is fixed before the run.
         flip = bool(secrets.randbelow(2))
@@ -285,7 +268,7 @@ def main():
     if args.command == 'validator':
         result = asyncio.run(validate_development_cases())
         print(json.dumps(result, ensure_ascii=False, indent=2))
-        if result['validator']['fp'] or result['validator']['fn']:
+        if result['validator']['fp'] or result['validator']['fn'] or not result['policy']['passed']:
             raise SystemExit(1)
     elif args.command == 'record-after':
         print(json.dumps(record_after(args.experiment, args.used_today, args.observed_at_utc), indent=2))

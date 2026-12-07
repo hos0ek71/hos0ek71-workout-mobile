@@ -20,6 +20,22 @@ python -m dev.ai04_eval validator
 
 극단값을 포함한 양성 사례는 검증기가 저장 가능한 값을 처리하는지 확인한다. 극단값의 처방 타당성은 별개다. CLI의 행별 결과에는 입력 분류·기대 상태·실제 상태·오류 코드·후보 및 응답 토큰 발급 개수·모의 호출 수가 있다.
 
+## PR #10 독립 리뷰 결함 재검증
+
+기준 main `3fbcb221`, 승인 명세 `4caf6c3f`, 수정 전 `09f55342`, 재현 테스트 커밋 `b811181d`다. 최초 명세, 22개 시나리오, 49개 실행 연결과 최초 테스트는 보존한다. 각 사례는 합성 입력으로 실행한다. [연구별 출처 및 적용 한계](SCIENCE-POLICY.md)와 [최종 HEAD·CI·독립 리뷰 기록](https://github.com/hos0ek71/hos0ek71-workout-mobile/pull/10)을 함께 참조한다.
+
+| 결함 | 수정 전 재현 → 기대 결과 | 대표 회귀 테스트 (workout-mcp/tests/) |
+|---|---|---|
+| R01 | 첫 45kg 기록에 세트 3→4 허용 → 증가안만 보류, 다른 적격 변경 유지. 실제 비교 기록과 부위 운동량 근거를 갖춘 독립 제안 허용. 주간 계획 미입력은 예상 주간 세트 미산출. | test_ai04_policy_regressions.py의 `test_r01_first_heavier_session_has_no_comparison_and_only_that_change_is_withheld`, `test_r01_muscle_weekly_volume_and_exercise_sets_have_distinct_denominators` |
+| R02 | 유지 용량 논문만으로 휴식 150→180초 허용 → 해당 제안 보류. 제한적으로 전용 가능한 휴식 연구는 사용 조건과 주의 표시. 가짜 연구 ID는 묶음 거절. | 같은 파일의 `test_r02_maintenance_dose_paper_cannot_justify_rest_but_preserves_order_and_axes`, test_ai04_research_applicability.py의 `test_r02_maintenance_rest_requires_an_explicit_limited_transfer` |
+| R03 | 주간 계획 입력 순서를 바꾼 6개 사례가 실제 요청 3개로 중복 → 공통 프롬프트 조립 경로에서 개발 자료 및 독립 자료와 비교해 추론 전에 중지. 목표·우선 부위·실제 종목 순서·수행 차이는 보존. | test_ai04_review_evaluation_regression.py의 `test_r03_six_recipes_three_wire_inputs_stop_without_inference`, `test_r03_digest_matches_runtime_preserves_order_goal_and_history` |
+| R04 | 반대되는 불확실성을 적어도 채점 내용 동일 → 항목별 인용·한계·의존·보류 사유와 연결된 서버 자료를 보존. 기준선의 미제공 필드는 null. 정제한 사전 제안과 사후 채택·보류·거절은 채점 자료와 분리. | 같은 파일의 `test_r04_item_uncertainty_reasons_and_individual_citations_survive_blinding`, `test_r04_private_trace_links_each_submitted_change_to_its_disposition` |
+| R05 | 증량 상태·표본 수·집계도 직접 관측으로 전송 → 모의 transport가 받은 45kg/6회는 observed, 설정 3세트는 planned, 적응·비교 표본 1과 집계는 derived. 실제 수행 집계와 계획 집계의 기초 자료도 표시. | test_ai04_fact_provenance.py의 `test_r05_new_load_separates_recorded_sets_plan_and_interpretation`, `test_r05_calculated_frequency_volume_and_plan_have_separate_bases` |
+
+재현 테스트 커밋에서 Python 정책 사례 16개 중 12개, 문헌 사례 3개, 평가기 사례 7개 중 6개, 출처 사례 2개, Chromium 및 Flutter의 주의 표시가 수정 전 기대 동작을 충족하지 못했다. 기존에 통과하던 사례도 유지했다. 이후 자체 리뷰에서는 혼합 인용의 주제, 운동일이 전혀 없는 기간, 모델 응답의 제안 순서와 서버 판정 연결, 채점자용 출처 가림, 화면의 서버 확인 근거도 검증했다.
+
+수정한 오프라인 검증기는 최초 31개 사례와 별도로, 실제 후보 선택 자격을 검증하는 8개 사례를 보고한다. 4개 적격 제안을 모두 허용했고 4개 부적격 제안을 모두 보류했다. 같은 고정 표본에서 잘못된 허용과 과잉 차단은 각각 0건이다. 신규 루틴에 대한 유효성, 실제 모델 품질 및 Android·iOS 기기 검증은 이 수치로 판단할 수 없다.
+
 카탈로그 7건은 `workout-mcp/backend/routine_review_science.json`에 있다. [승인 근거와 출처](ACCEPTANCE.md)의 원문/서지 정보를 대조했다. PubMed·출판사 초록 또는 원문 확인 범위는 카드별 verification에 기록했다. 연구 등급은 연구 설계의 설명이다. 가중치를 이용해 특정 개인의 최적 세트나 휴식을 계산하지 않는다. 2024년 휴식 메타분석은 이미 긴 휴식의 추가 연장 효과가 불확실하다고 보고한다. 그러므로 150→180초는 새로운 값을 표현할 수 있는지 확인하는 예다. [Singer 등 원문](https://doi.org/10.3389/fspor.2024.1429789)
 
 ## 독립 품질 평가 준비
