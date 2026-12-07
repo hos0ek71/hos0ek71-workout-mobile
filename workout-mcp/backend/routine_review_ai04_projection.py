@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from datetime import date
 
 from . import routine_review_metrics as metrics
+from .exercise_catalog import lookup_exercise
 from .routine_review_science import select_science
 from .routines import LIMITS
 
@@ -120,7 +121,7 @@ def project(snapshot, profile, report):
     axes['targets']['samples'] = len(exercises)
     for number, ex in enumerate(exercises, 1):
         alias = f't{number}'
-        group = metrics.movement(ex['name'])
+        metadata = lookup_exercise(ex['name'])
         before = {'sets': ex['sets'], 'reps': [ex['reps_min'], ex['reps_max']],
                   'rest_seconds': ex['rest_seconds'], 'position': number}
         equipment = []
@@ -169,11 +170,11 @@ def project(snapshot, profile, report):
             key = 'rest' if kind == 'rest_seconds' else kind
             fact('targets', f'{alias}-{key}', old, FIELD_UNITS[kind], 'planned', basis='routine_targets', target=alias,
                  caption=f"{ex['name']} · {FIELD_LABELS[kind]}")
-        muscle = group[0] if group else None
         wire_targets.append({'id': alias, 'base_version': snapshot['base_version'], **before,
-                             'primary': muscle, 'assisting': list(group[1]) if group else [],
-                             'movement': group[2] if group else None, 'equipment': equipment})
-        targets[alias] = {'name': ex['name'], 'before': before, 'equipment': equipment, 'muscle': muscle,
+                             'primary': metadata.primary, 'assisting': list(metadata.assisting),
+                             'movement': metadata.pattern, 'equipment_type': metadata.equipment_type,
+                             'equipment': equipment})
+        targets[alias] = {'name': ex['name'], 'before': before, 'equipment': equipment, 'muscle': metadata.primary,
                           'planned_sessions': planned_sessions}
     options = [eq for t in wire_targets for eq in t['equipment']]
     comparable = any(eq['coverage'] in ('comparable', 'partial') for eq in options)
@@ -195,11 +196,17 @@ def project(snapshot, profile, report):
     )
     limits = {kind: list(LIMITS[kind]) for kind in KINDS if kind != 'position'}
     limits['position'] = [1, len(exercises)]
-    selected = select_science(profile['goal'], axes, KINDS)
+    selected = select_science(profile['goal'], axes, KINDS, targets=wire_targets)
     papers = {p['evidence_id']: p for p in selected}
+    # Send the research and its limits once. The server resolves the complete
+    # bibliographic record for each cited ID in both the UI and grading packet.
+    context_fields = ('evidence_id', 'title', 'year', 'study_type', 'population', 'finding', 'applicability',
+                      'limitations', 'knowledge_version', 'kinds')
+    wire_science = [{k: paper[k] for k in context_fields} if 'selection_context' in paper else paper
+                    for paper in selected]
     missing = {'actual_rest': True, 'actual_sequence': True, 'weekly_plan': not profile.get('weekly_plan'),
                'units_or_history': not complete}
     model = {'goal': profile['goal'], 'priority': profile['priority'], 'axes': axes,
              'targets': wire_targets, 'facts': list(facts.values()), 'limits': limits,
-             'science': selected, 'missing': missing}
+             'science': wire_science, 'missing': missing}
     return Projection(model, facts, targets, papers, evidence_text)

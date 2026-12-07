@@ -3,38 +3,19 @@
 from collections import Counter, defaultdict
 from datetime import date, timedelta
 
-from . import equipment_grouping, progress
+from . import progress
+from .exercise_catalog import lookup_exercise
 
 
 MUSCLES = {'chest': '가슴', 'shoulders': '어깨', 'back': '등', 'arms': '팔',
            'legs': '하체', 'core': '코어'}
-# Only whole known names are mapped. A custom exercise that contains a name is not a match.
-MOVEMENTS = {
-    '바벨 인클라인 벤치프레스': ('chest', ('shoulders', 'arms'), '가슴 밀기'),
-    '벤치프레스': ('chest', ('shoulders', 'arms'), '가슴 밀기'),
-    '체스트프레스': ('chest', ('shoulders', 'arms'), '가슴 밀기'),
-    '딥스': ('chest', ('arms', 'shoulders'), '딥스'),
-    '아이소 레터럴 숄더프레스': ('shoulders', ('arms',), '어깨 밀기'),
-    'OHP': ('shoulders', ('arms',), '어깨 밀기'),
-    '숄더프레스': ('shoulders', ('arms',), '어깨 밀기'),
-    '케이블 사레레': ('shoulders', (), '어깨 벌리기'),
-    '벤트오버 레이즈': ('shoulders', ('back',), '어깨 뒤쪽 벌리기'),
-    '케이블 푸시다운': ('arms', (), '팔 펴기'),
-    '시티드 컬 (머신)': ('arms', (), '팔 굽히기'),
-    '풀업': ('back', ('arms',), '수직 당기기'),
-    '랫풀다운': ('back', ('arms',), '수직 당기기'),
-    '하이로우': ('back', ('arms',), '로우'),
-    '티바로우': ('back', ('arms',), '로우'),
-    '케이블 로우': ('back', ('arms',), '로우'),
-    '스쿼트': ('legs', ('core',), '스쿼트'),
-    '레그프레스': ('legs', (), '무릎과 고관절 펴기'),
-    '플랭크': ('core', (), '몸통 안정화'),
-}
 
 
 def movement(name):
-    grouped = equipment_grouping.NAMES.get(equipment_grouping.key(name))
-    return MOVEMENTS.get(grouped[0].local if grouped else name)
+    metadata = lookup_exercise(name)
+    if metadata.primary is None:
+        return None
+    return metadata.primary, metadata.assisting, metadata.pattern
 
 
 def muscle_counts():
