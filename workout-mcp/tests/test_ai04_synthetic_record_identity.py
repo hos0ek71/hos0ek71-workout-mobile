@@ -49,3 +49,31 @@ def test_same_day_distinct_equipment_unspecified_exercise_and_other_dates_are_di
         (None, None), ('bench-slot', 'flat'), ('bench-slot', 'smith')]
     with pytest.raises(ValueError, match='duplicate synthetic record'):
         registry.expand_recipe(recipe([*rows, [2, 3, 1, 'lb', 70, [8, 8, 8]]]))
+
+
+def test_reversing_conflicting_rows_cannot_inflate_the_independent_run(sealed, tmp_path, monkeypatch):
+    from backend.agent_provider import CloudflareTransport
+    from dev import ai04_eval
+
+    originals = sealed['cases']
+    for row in originals:
+        row['recipe']['sessions'] = [
+            [2, 7, 0, 'kg', 43, [10, 10, 10]],
+            [2, 7, 0, 'kg', 43, [8, 8, 8]],
+        ]
+    reversed_cases = deepcopy(originals)
+    for row in reversed_cases:
+        row['id'] += '-reversed'
+        row['recipe']['sessions'].reverse()
+    sealed['cases'] = originals + reversed_cases
+    sealed['budget']['max_calls'] = 6
+    reseal(sealed)
+
+    async def unexpected_call(*args, **kwargs):
+        pytest.fail('same workout supplied twice reached inference')
+
+    monkeypatch.setattr(CloudflareTransport, 'complete', unexpected_call)
+    state = tmp_path / 'results'
+    with pytest.raises(ValueError, match='duplicate synthetic record'):
+        asyncio.run(ai04_eval.run_live(sealed['id'], used_today=0, state_dir=state))
+    assert not state.exists()
