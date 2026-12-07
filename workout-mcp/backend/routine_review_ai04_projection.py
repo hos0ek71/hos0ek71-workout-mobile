@@ -45,6 +45,10 @@ def _comparison_coverage(rows, source_state):
     return 'insufficient' if all(row['eligible_observation'] for row in rows) else 'not_comparable'
 
 
+def has_comparison_for_each_option(equipment):
+    return bool(equipment) and all(option['coverage'] == 'comparable' for option in equipment)
+
+
 def project(snapshot, profile, report):
     """Model sees aliases; the reverse map and UI evidence stay in the server."""
     today = date.fromisoformat(snapshot['today'])
@@ -120,7 +124,6 @@ def project(snapshot, profile, report):
         before = {'sets': ex['sets'], 'reps': [ex['reps_min'], ex['reps_max']],
                   'rest_seconds': ex['rest_seconds'], 'position': number}
         equipment = []
-        tracks = []
         for index, option in enumerate(ex.get('equipment_options') or [{'id': None}], 1):
             equip = f'{alias}-e{index}'
             state = next(c['status'] for c in coverage if c['exercise'] == ex['name']
@@ -161,7 +164,6 @@ def project(snapshot, profile, report):
                              'trend_assessed': comparison_id is not None and assessed,
                              'window_days_ago': [days_ago(s['window_start']), days_ago(s['last_date'])],
                              'routine_version_known': s['version_known']})
-            tracks.append((state, [r['id'] for r in rows]))
             equipment.append({'id': equip, 'coverage': _comparison_coverage(rows, state), 'series': rows})
         for kind, old in before.items():
             key = 'rest' if kind == 'rest_seconds' else kind
@@ -171,11 +173,17 @@ def project(snapshot, profile, report):
         wire_targets.append({'id': alias, 'base_version': snapshot['base_version'], **before,
                              'primary': muscle, 'assisting': list(group[1]) if group else [],
                              'movement': group[2] if group else None, 'equipment': equipment})
-        targets[alias] = {'name': ex['name'], 'before': before, 'tracks': tracks, 'muscle': muscle,
+        targets[alias] = {'name': ex['name'], 'before': before, 'equipment': equipment, 'muscle': muscle,
                           'planned_sessions': planned_sessions}
     options = [eq for t in wire_targets for eq in t['equipment']]
     comparable = any(eq['coverage'] in ('comparable', 'partial') for eq in options)
-    complete = bool(options) and all(eq['coverage'] == 'comparable' for eq in options)
+    comparable_targets = sum(has_comparison_for_each_option(t['equipment']) for t in wire_targets)
+    complete = bool(wire_targets) and comparable_targets == len(wire_targets)
+    axes['targets'].update(
+        comparable=bool(comparable_targets),
+        status='ok' if complete else 'partial' if comparable_targets else 'insufficient',
+        origins={'comparable': record_aggregate, 'status': record_aggregate},
+    )
     axes['progression'].update(
         period='relative_to_last_session', unit='within_segment_sessions',
         samples=sum(s['comparable_samples'] for s in series), eligible_samples=eligible_samples,

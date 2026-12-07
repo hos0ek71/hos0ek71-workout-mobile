@@ -164,22 +164,22 @@ def progression(state):
             elif not tracks:
                 status, reason = 'none', '분석에 사용할 기록 없음'
             elif usable_target_series(tracks):
-                status, reason = 'comparable', '비교 가능'
+                status, reason = 'comparable', '수행 추세 또는 증량 상태 확인'
             elif any(t['unit_class'] == 'unspecified' for t in tracks):
                 status, reason = 'not_comparable', '비교 불가 · 중량 단위 미확인'
             elif all(t['status'] == 'collecting' for t in tracks):
-                status, reason = 'insufficient', '같은 조건의 표본 부족'
+                status, reason = 'insufficient', '장기 수행 추세를 판정할 같은 조건의 표본 부족'
             else:
                 status, reason = 'not_comparable', '비교 불가 · ' + metrics_text(tracks)
             line = f'{label} · {reason}'
             if status != 'comparable':
-                line += ' · ' + ('기구 간 공유 목표 판단 보류' if len(options) > 1 else '수행 목표 판단 보류')
+                line += ' · ' + ('추세에 따른 기구 간 공유 목표 판단 보류' if len(options) > 1 else '추세에 따른 목표 판단 보류')
                 texts.append(line)
             coverage.append({'exercise': ex['name'], 'equipment_id': opt['id'], 'status': status, 'reason': line})
     if ignored:
         texts.append(f'기구·이관 출처·루틴 버전을 현재 대상에 연결할 수 없는 기록 {ignored}개를 추세에서 분리했습니다.')
     usable = sum(target['status'] == 'comparable' for target in coverage)
-    summary = f'선택한 루틴의 종목·기구 조합 {len(coverage)}개 중 {usable}개에서 비교 가능한 수행 상태를 확인했습니다.'
+    summary = f'선택한 루틴의 종목·기구 조합 {len(coverage)}개 중 {usable}개에서 수행 추세 또는 증량 상태를 확인했습니다.'
     return axis('progression', 'ok' if usable else 'insufficient', summary, texts or [summary],
                 {'series': rows, 'coverage': coverage, 'excluded_records': ignored})
 

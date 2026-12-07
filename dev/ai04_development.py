@@ -20,6 +20,10 @@ def development_inputs():
     parser_example = protocol_recipe('strength')
     parser_example['sessions'] = [[2, 10, 0, 'kg', 55, [6, 6, 5]]]
     yield expand_recipe(parser_example)
+    # Two published R07 examples are excluded from independent quality measurement.
+    for sessions in ([[2, 8, 0, 'kg', 40, [11, 9, 10]], [2, 3, 0, 'kg', 40, [10, 10, 11]]],
+                     [[2, 8, 0, 'kg', 41, [12, 12, 12]], [2, 3, 0, 'kg', 45, [7, 7, 7]]]):
+        yield expand_recipe({**protocol_recipe('hypertrophy'), 'sessions': sessions})
 
     # These perturbations also produced public mock model inputs in R01–R05.
     for count in (1, 2):
@@ -61,9 +65,11 @@ def development_inputs():
     routine = next(r for r in snapshot['routines'] if r['id'] == snapshot['routine'])
     routine['exercises'][1]['equipment_options'] = [
         {'id': 'first', 'label': '합성 A'}, {'id': 'second', 'label': '합성 B'}]
-    for row in snapshot['records']:
-        row['equipment_id'] = 'first'
-    yield snapshot, profile
+    for second_dates in ((), (1,), (1, 3, 5)):
+        variant = deepcopy(snapshot)
+        for i, row in enumerate(variant['records']):
+            row['equipment_id'] = 'second' if i in second_dates else 'first'
+        yield variant, profile
     yield from bench_comparisons()
 
 

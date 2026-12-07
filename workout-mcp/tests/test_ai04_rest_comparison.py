@@ -23,7 +23,8 @@ def test_change_eligibility_matches_the_projected_pair(sealed, sessions, expecte
     case = next(c for c in sealed['cases'] if c['recipe']['goal'] == 'hypertrophy')
     case['recipe']['sessions'] = sessions
     reseal(sealed)
-    change = {**rest(study), 'kind': kind, 'after': after}
+    change = {**rest(study), 'kind': kind, 'after': after,
+              'reason': '다음 세션에서 계획 목표를 조정한 뒤 같은 조건의 수행을 비교합니다.'}
     field = 'rest' if kind == 'rest_seconds' else kind
     comparison = 't2-e1-s1-comparison'
 
@@ -35,7 +36,8 @@ def test_change_eligibility_matches_the_projected_pair(sealed, sessions, expecte
     if expected_pair:
         change['facts'].append({'id': comparison, 'value': expected_pair, 'unit': 'total_reps_per_session'})
     position = {**rest('SCI-ORDER-2021'), 'key': 'order', 'priority': 2, 'kind': 'position', 'after': 1,
-                'facts': [{'id': 't2-position', 'value': 2, 'unit': 'position'}]}
+                'facts': [{'id': 't2-position', 'value': 2, 'unit': 'position'}],
+                'reason': '우선 부위의 종목을 루틴 앞에 배치합니다.'}
     transport = SyntheticTransport(reply(change, position))
     result = asyncio.run(evaluate_fixture(f"{sealed['id']}/{case['id']}", transport, mode='gemma'))
     request, = transport.requests
@@ -58,6 +60,8 @@ def test_change_eligibility_matches_the_projected_pair(sealed, sessions, expecte
         accepted = result['candidates'][0]
         assert (accepted['before'], accepted['after']) == (value, after)
         assert comparison in accepted['validation']['server_evidence_ids']
+        displayed, = [e for a in result['axes'] for e in a['evidence'] if e['id'] == comparison]
+        assert (displayed['value'], displayed['unit']) == (expected_pair, 'total_reps_per_session')
         assert not result['withheld_changes']
     else:
         assert [c['kind'] for c in result['candidates']] == ['position']

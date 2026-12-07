@@ -3,7 +3,7 @@ import re
 from graphlib import CycleError, TopologicalSorter
 
 from .agent_provider import strict_json
-from .routine_review_ai04_projection import KINDS
+from .routine_review_ai04_projection import KINDS, has_comparison_for_each_option
 from .routine_review_science import change_research
 
 
@@ -134,26 +134,19 @@ def volume_context(target, kind, after, projection, checked):
         checked['warnings'].append('계획 반복 범위 조정으로 실제 달성 반복수나 주당 직접 세트 수가 늘었다고 판단할 수 없습니다.')
 
 
-def check_performance(target, refs, projection, checked):
-    """Follow a cited performance observation to one eligible recent series per track."""
-    evidence = set(refs['evidence_ids'])
-    for coverage, series in target['tracks']:
-        if coverage not in ('comparable', 'insufficient') or not series:
-            return '관련 기구별로 같은 단위·중량·목표 세트에서 비교할 수행 기록이 부족합니다.'
-        for segment in series:
-            comparison = segment + '-comparison'
-            trend = projection.facts[segment + '-status']['value']
-            totals = projection.facts.get(comparison)
-            if (not totals or len(totals['value']) < 2 or trend not in
-                    ('up', 'down', 'hold', 'stall', 'collecting', 'adapting', 'weight_up')):
-                return '같은 중량·목표 세트에서 서로 비교할 최근 수행 기록이 부족합니다.'
-            # Existing sample-count citations refer to a specific series. Resolve them to
-            # actual totals on the server, preserving model and server provenance separately.
-            if not evidence.intersection(segment + '-' + suffix for suffix in
-                                         ('comparison', 'samples', 'reps')):
+def check_performance(equipment, checked, *, required_citations=None):
+    """Check the same server-owned comparison pairs that were sent to the model."""
+    if not has_comparison_for_each_option(equipment):
+        return '관련 기구별로 같은 단위·중량·목표 세트에서 비교할 수행 기록이 부족합니다.'
+    for option in equipment:
+        for series in option['series']:
+            comparison = series['comparison_fact']
+            # Volume increases also need the model to cite each relevant series.
+            if required_citations is not None and required_citations.isdisjoint(
+                    (comparison, series['id'] + '-samples', series['id'] + '-reps')):
                 return '변경 대상의 각 기구에 대해 같은 조건의 실제 수행 근거를 인용해야 합니다.'
             checked['server_evidence_ids'].append(comparison)
-            if trend in ('adapting', 'weight_up', 'collecting'):
+            if not series['trend_assessed']:
                 limit = '현재 중량에서 관찰된 수행을 비교할 수 있으나 장기 추세 또는 수행 하락을 단정할 수 없습니다.'
                 if limit not in checked['warnings']:
                     checked['warnings'].append(limit)
@@ -167,7 +160,7 @@ def assess_change(target, kind, after, refs, projection):
     matches = [(card, change_research(card, goal, kind, before=before, after=after)) for card in papers]
     direct = any(match == 'direct' for _, match in matches)
     indirect = [card for card, match in matches if match == 'indirect']
-    checked = {'status': 'pass', 'policy_version': 'ai04.policy.2', 'server_evidence_ids': [],
+    checked = {'status': 'pass', 'policy_version': 'ai04.policy.3', 'server_evidence_ids': [],
                'research_support': 'direct' if direct else 'indirect' if indirect else None,
                'research_by_id': {card['evidence_id']: level or 'context_only' for card, level in matches},
                'warnings': []}
@@ -192,14 +185,14 @@ def assess_change(target, kind, after, refs, projection):
         elif not any(match and 'volume' in card['topics'] for card, match in matches):
             reason = '운동량을 늘리려면 이 변경에 적용되는 운동량 연구를 인용해야 합니다.'
         else:
-            reason = check_performance(target, refs, projection, checked)
+            reason = check_performance(target['equipment'], checked, required_citations=set(refs['evidence_ids']))
             if not reason:
                 volume_context(target, kind, after, projection, checked)
     elif not reason and kind == 'position':
         if not target['muscle']:
             reason = '분류되지 않은 운동의 배치 근거를 먼저 확인해야 합니다.'
-    elif not reason and any(coverage != 'comparable' or not segments for coverage, segments in target['tracks']):
-        reason = '관련 기구별로 비교할 수 있는 수행 기록이 부족합니다.'
+    elif not reason:
+        reason = check_performance(target['equipment'], checked)
     if kind == 'rest_seconds' and not reason:
         checked['warnings'].append('인용 연구는 휴식 조정의 배경입니다. 제안한 초 단위 값은 개인의 최적 휴식으로 검증되지 않았습니다.')
     checked['status'] = 'defer' if reason else 'caution' if checked['warnings'] else 'pass'
