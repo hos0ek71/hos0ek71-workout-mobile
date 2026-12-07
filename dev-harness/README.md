@@ -22,6 +22,14 @@ python dev-harness/cli.py verify-review "${pins[@]}" --tests "$tests" --pr 2
 
 Workout의 첫 하네스는 PR #2에서 도입한다. 기기 및 회귀의 추가 관문은 [승인된 실행 목록](../docs/tasks/evidence/wo-consolidate-01/acceptance.json)에 있다. 고정 Flutter SDK로 독립 체크아웃 두 개의 실제 테스트 이벤트를 대조하고, Android와 iOS는 각자 새 합성 서버에서 미리보기와 확정 저장을 실행한다. 자동 검사 뒤에는 원본 정책과 실제 GitHub 산출물을 대조하는 독립 리뷰가 필요하다.
 
+## 테스트 설계 검토 (G1)
+
+[TEST_POLICY.md의 불변 조건과 네 가지 설계 기법](../docs/TEST_POLICY.md#21-불변-조건과-네-가지-테스트-설계-기법)을 새 작업에 적용한다. 기존 12개 범주에 더해 동등 분할, 경계값, 속성 기반, 조합 각각의 applicable/not_applicable 및 사유를 작업 명세 Markdown에 기록한다. 불변 조건, 입력 클래스·경계·생성/조합 도메인·제약·상한, 중요 조합과 제외 사유, oracle·부작용·재현 방법을 AC/TC에 연결한다.
+
+기존 pytest 파라미터화 및 표준 라이브러리의 유한 조합/재현 가능한 생성으로 검증할 수 있다. Hypothesis 등 신규 의존성은 필수가 아니며 별도 승인 범위로 검토한다. 실제 입력 수, 시드/재생 설정 및 실패 반례를 실행 근거에 남기고 nodeid 수와 구분한다. 결함 수정은 원 재현뿐 아니라 같은 불변 조건의 관련 클래스·경계·조합과 정상 양성 검증을 검토한다.
+
+**지원 범위:** 스키마 v1과 실행기는 기존 AC/TC, 12개 범주 및 pytest nodeid를 검사·재실행한다. 네 기법을 새 JSON 필드/범주로 강제하지 않는다. 필수 속성/조합 테스트는 실제 pytest 노드에 매핑하고 기타 실행 유형은 승인 명세의 별도 관문으로 기록한다. 테스트 의미·입력 다양성·조합 커버리지는 설계 및 최종 독립 리뷰에서 대조한다. 자동 커버리지 판정이나 신규 실행기 도입을 뜻하지 않는다. 기존 작업에는 소급하지 않는다.
+
 ## 작업 계약 작성
 
 1. `docs/tasks/<task>.md`와 `<task>.tests.json`에 요구사항, 12개 범주 판정, 수행 동작·기대값과 영향 프로필을 기록한다. [스키마](templates/task.tests.schema.json)와 [예시](templates/task.tests.example.json)를 참고한다.
