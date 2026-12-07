@@ -82,10 +82,11 @@ def test_r06_all_three_node_graphs_preserve_edges_and_cycles_under_every_permuta
 
 def proposals(goal):
     study = 'SCI-REST-2024' if goal == 'hypertrophy' else 'SCI-REST-STRENGTH'
+    volume_study = 'SCI-MAINT-2011' if goal == 'maintenance' else 'SCI-ACSM-2026'
     pause = {**rest(study), 'key': 'privateRest'}
-    sets = {**rest('SCI-ACSM-2026'), 'key': 'privateSets', 'kind': 'sets', 'after': 4, 'priority': 2,
+    sets = {**rest(volume_study), 'key': 'privateSets', 'kind': 'sets', 'after': 4, 'priority': 2,
             'facts': [{'id': 't2-sets', 'value': 3, 'unit': 'sets'}], 'requires': ['privateRest']}
-    reps = {**rest('SCI-ACSM-2026'), 'key': 'privateReps', 'kind': 'reps', 'after': [8, 11],
+    reps = {**rest(volume_study), 'key': 'privateReps', 'kind': 'reps', 'after': [8, 11],
             'priority': 3, 'facts': [{'id': 't2-reps', 'value': [8, 12], 'unit': 'reps'}],
             'requires': ['privateRest', 'privateSets']}
     move = {**rest('SCI-ORDER-2021'), 'key': 'privateMove', 'kind': 'position', 'after': 1,
@@ -155,6 +156,10 @@ def test_r06_persisted_trace_matches_actual_validator_and_blind_packet(
             assert not pre['structured'] and not pre['changes'] and not post['dispositions']
             continue
         entries = pre['changes']
+        if scenario == 'bad_science':
+            pause_index = next(i for i, e in enumerate(entries, 1) if e['kind'] == 'rest_seconds')
+            sets = next(e for e in entries if e['kind'] == 'sets')
+            assert sets.get('requires') == [f'change-{pause_index}'], 'R06: prerequisites lost after bundle rejection'
         assert [e['id'] for e in entries] == [f'change-{i}' for i in range(1, len(entries) + 1)]
         by_kind = {e['kind']: e for e in entries}
         if scenario in ('bad_science', 'bad_fact', 'partial'):
@@ -162,6 +167,15 @@ def test_r06_persisted_trace_matches_actual_validator_and_blind_packet(
             assert by_kind['reps']['requires'] == [by_kind['rest_seconds']['id'], by_kind['sets']['id']]
         if scenario == 'bad_science':
             assert by_kind['reps']['unverified_science'] == 1
+        if scenario == 'unresolved':
+            assert by_kind['sets']['dependency_errors'] == {'unresolved_reference': 1}
+        if scenario == 'duplicate':
+            assert by_kind['sets']['dependency_errors'] == {'ambiguous_reference': 1}
+            assert not by_kind['sets']['requires']
+        if scenario == 'missing':
+            assert by_kind['rest_seconds']['dependency_errors'] == {'missing_key': 1}
+        if scenario == 'cycle':
+            assert all(by_kind[k]['dependency_errors'] == {'cycle': 1} for k in ('sets', 'reps', 'rest_seconds'))
         if expected_error:
             assert post['accepted'] == post['withheld'] == 0 and not direct['candidates']
             assert post['dispositions'] == ['bundle_rejected'] * len(entries)
