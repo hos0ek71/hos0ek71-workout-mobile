@@ -47,7 +47,13 @@ def test_change_eligibility_matches_the_projected_pair(sealed, sessions, expecte
     assert request['axes']['progression']['comparable'] is bool(expected_pair)
     assert result['recommendation']['status'] == 'recommended' and len(result['axes']) == 6
     assert 'token' not in result
+    target_axis = request['axes']['targets']
+    assert target_axis['comparable'] is bool(expected_pair)
+    # The rest of the routine has no sessions for its own goals.
+    assert target_axis['status'] == ('partial' if expected_pair else 'insufficient')
     if expected_pair:
+        bench_limits = [line for line in result['uncertain'] if '벤치프레스' in line]
+        assert any('추세' in line for line in bench_limits)
         assert [c['kind'] for c in result['candidates']] == [kind, 'position']
         accepted = result['candidates'][0]
         assert (accepted['before'], accepted['after']) == (value, after)
