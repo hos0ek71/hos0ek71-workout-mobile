@@ -195,11 +195,17 @@ def project(snapshot, profile, report):
     )
     limits = {kind: list(LIMITS[kind]) for kind in KINDS if kind != 'position'}
     limits['position'] = [1, len(exercises)]
-    selected = select_science(profile['goal'], axes, KINDS)
+    selected = select_science(profile['goal'], axes, KINDS, targets=wire_targets)
     papers = {p['evidence_id']: p for p in selected}
+    # Send the research and its limits once. The server resolves the complete
+    # bibliographic record for each cited ID in both the UI and grading packet.
+    context_fields = ('evidence_id', 'title', 'year', 'study_type', 'population', 'finding', 'applicability',
+                      'limitations', 'knowledge_version', 'kinds')
+    wire_science = [{k: paper[k] for k in context_fields} if 'selection_context' in paper else paper
+                    for paper in selected]
     missing = {'actual_rest': True, 'actual_sequence': True, 'weekly_plan': not profile.get('weekly_plan'),
                'units_or_history': not complete}
     model = {'goal': profile['goal'], 'priority': profile['priority'], 'axes': axes,
              'targets': wire_targets, 'facts': list(facts.values()), 'limits': limits,
-             'science': selected, 'missing': missing}
+             'science': wire_science, 'missing': missing}
     return Projection(model, facts, targets, papers, evidence_text)

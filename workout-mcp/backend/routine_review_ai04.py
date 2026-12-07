@@ -22,6 +22,8 @@ SYSTEM = """너는 건강한 성인을 위한 합성 운동 루틴 점검을 돕
 keep/directions/defer 항목은 reason,uncertainty,facts,science 필드를 가진다. 근거 없는 보류에서만
 facts,science가 비어도 된다. 다른 항목에는 요청에 제공된 사실과 연구를 인용한다.
 facts는 id,value,unit을 원본과 일치시킨다. science에는 제공된 카드 최상위 evidence_id만 쓴다.
+SCI-CTX-로 시작하는 배경 문헌은 유지·개선 방향·판단 보류의 이유에 개별 인용할 수 있다.
+선택 가능한 변경에는 기존에 그 변경을 뒷받침하는 문헌도 인용한다. 미기록 RIR·RPE를 추정하지 않는다.
 context_sources의 개별 논문과 주 연구를 구별하고 보조 문헌의 수치나 결과를 주 연구가 보고했다고 쓰지 않는다.
 changes의 각 항목은 고유 key, target(별칭), kind, after, priority(중복 없는 양의 정수),
 facts,science,reason,uncertainty,requires(선행 key 목록)를 갖는다. before는 서버에서 구한다.
