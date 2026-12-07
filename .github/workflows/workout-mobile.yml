@@ -35,6 +35,10 @@ jobs:
           echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
           "$RUNNER_TEMP/flutter/bin/flutter" --version
 
+      - name: Apply Flutter's iOS simulator log-readiness fix
+        if: runner.os == 'macOS'
+        run: bash scripts/prepare-ios-simulator-sdk.sh "$RUNNER_TEMP/flutter"
+
       - name: Resolve Flutter dependencies
         run: flutter pub get --enforce-lockfile
 

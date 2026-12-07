@@ -28,6 +28,12 @@ python -m pip install --require-hashes -r workout-mcp/requirements.txt -r workou
 flutter pub get --enforce-lockfile
 ```
 
+Mac에서 iPhone 시뮬레이터 테스트를 실행하기 전에 이 프로젝트용 SDK에 아래 명령을 한 번 실행한다. 기기 CI도 같은 명령을 사용한다. 다음 Flutter 실행에서 테스트 도구가 다시 빌드되며, 앱을 열기 전에 디버그 연결 주소를 읽을 준비를 마친다. [Flutter 공식 수정 #193142](https://github.com/flutter/flutter/pull/193142)
+
+```sh
+bash scripts/prepare-ios-simulator-sdk.sh "$HOME/flutter-3.50.2"
+```
+
 ## 실행
 
 1. 첫 번째 터미널에서 Python 가상환경을 활성화하고 다음을 실행한다.
