@@ -71,6 +71,7 @@ def development_inputs():
             row['equipment_id'] = 'second' if i in second_dates else 'first'
         yield variant, profile
     yield from bench_comparisons()
+    yield from science_selection_inputs()
 
 
 def bench_comparisons():
@@ -101,3 +102,35 @@ def bench_comparisons():
     unknown['record'].pop('unit')
     mixed['records'].append(unknown)
     yield mixed, profile
+
+
+def science_selection_inputs():
+    """Exclude published science-selection examples from future independent trials."""
+    yield expand_recipe({'routine': 'PUSH A', 'goal': 'hypertrophy', 'priority': 'chest',
+                         'weekly_plan': ['PUSH A'], 'sessions': []})
+
+    def bench(day, load, reps, unit='kg'):
+        return [2, day, 0, unit, load, reps]
+
+    top = bench(12, 40, [12] * 3)
+    adapting = bench(6, 42, [6] * 3)
+    increased = bench(2, 42, [8] * 3)
+    histories = [
+        [top, increased], [top, adapting], [top, adapting, increased],
+        [top, bench(2, 42, [7] * 3)],
+        [bench(day, 40, [reps] * 3) for day, reps in ((12, 8), (8, 8), (4, 10), (2, 10))],
+        [bench(day, 40, [9] * 3) for day in (12, 8, 4, 2)],
+        [bench(day, 40, [reps] * 3) for day, reps in ((18, 11), (15, 11), (12, 11),
+                                                       (9, 8), (6, 8), (3, 8))],
+        [bench(day, 40, [9] * 3) for day in (23, 16, 9, 2)],
+        [], [top], [top, bench(2, 42, [8, 8])], [bench(32, 40, [12] * 3)],
+        [bench(12, 40, [12] * 3, 'unspecified'), increased],
+    ]
+    for sessions in histories:
+        yield expand_recipe({**protocol_recipe('hypertrophy'), 'sessions': sessions})
+
+    # The published relevance audit also exposes three pulling-only prompts.
+    for days in ((), (3,), (16, 11, 6, 1)):
+        yield expand_recipe({'routine': 'PULL B', 'goal': 'strength', 'priority': 'back',
+                             'weekly_plan': ['PULL B'],
+                             'sessions': [[1, d, 0, 'kg', 35, [8] * 3] for d in days]})
