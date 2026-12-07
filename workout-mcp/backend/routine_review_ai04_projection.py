@@ -34,6 +34,17 @@ class Projection:
         return result
 
 
+def _comparison_coverage(rows, source_state):
+    if not rows:
+        return source_state  # No records, or records excluded before a series could be built.
+    comparisons = sum(row['comparison_fact'] is not None for row in rows)
+    if comparisons == len(rows):
+        return 'comparable'
+    if comparisons:
+        return 'partial'
+    return 'insufficient' if all(row['eligible_observation'] for row in rows) else 'not_comparable'
+
+
 def project(snapshot, profile, report):
     """Model sees aliases; the reverse map and UI evidence stay in the server."""
     today = date.fromisoformat(snapshot['today'])
@@ -99,9 +110,8 @@ def project(snapshot, profile, report):
          'derived', caption='최근 완료 4주 · 전체 직접 세트')
     series = values['progression']['series']
     coverage = values['progression']['coverage']
-    axes['progression'].update(period='relative_to_last_session', samples=sum(s['comparable_samples'] for s in series),
-                               unit='comparable_sessions', signals=sorted({s['status'] for s in series}))
-    axes['progression']['origins'] = {'signals': record_aggregate, 'samples': record_aggregate}
+    valid_signals = set()
+    eligible_samples = 0
     exercises = next(r['exercises'] for r in snapshot['routines'] if r['id'] == snapshot['routine'])
     axes['targets']['samples'] = len(exercises)
     for number, ex in enumerate(exercises, 1):
@@ -132,10 +142,13 @@ def project(snapshot, profile, report):
                          display=s['label'] if suffix == 'status' else None)
                 totals = s['recent_segment_totals']
                 assessed = s['status'] in ('up', 'down', 'hold', 'stall')
+                eligible = (s['kind'] in ('weighted', 'bodyweight') and s['unit_class'] != 'unspecified'
+                            and (assessed or s['status'] in ('adapting', 'collecting', 'weight_up')))
+                if eligible:
+                    valid_signals.add(s['status'])
+                    eligible_samples += s['comparable_samples']
                 comparison_id = None
-                if (s['kind'] in ('weighted', 'bodyweight') and s['unit_class'] != 'unspecified'
-                        and (assessed or s['status'] in ('adapting', 'collecting', 'weight_up'))
-                        and len(totals) >= 2):
+                if eligible and len(totals) >= 2:
                     # Keep the same samples as progress for a classified trend. A pair
                     # is two actual observations and does not by itself establish a trend.
                     sample = totals[-4:] if assessed and len(totals) < 6 else totals
@@ -144,11 +157,12 @@ def project(snapshot, profile, report):
                          'total_reps_per_session', 'derived', target=alias,
                          caption=f"{ex['name']} · 같은 중량·목표 세트 비교 구간의 세션별 총반복")
                 rows.append({'id': segment, 'unit_class': s['unit_class'], 'kind': s['kind'],
-                             'comparison_fact': comparison_id,
+                             'eligible_observation': eligible, 'comparison_fact': comparison_id,
+                             'trend_assessed': comparison_id is not None and assessed,
                              'window_days_ago': [days_ago(s['window_start']), days_ago(s['last_date'])],
                              'routine_version_known': s['version_known']})
             tracks.append((state, [r['id'] for r in rows]))
-            equipment.append({'id': equip, 'coverage': state, 'series': rows})
+            equipment.append({'id': equip, 'coverage': _comparison_coverage(rows, state), 'series': rows})
         for kind, old in before.items():
             key = 'rest' if kind == 'rest_seconds' else kind
             fact('targets', f'{alias}-{key}', old, FIELD_UNITS[kind], 'planned', basis='routine_targets', target=alias,
@@ -159,14 +173,24 @@ def project(snapshot, profile, report):
                              'movement': group[2] if group else None, 'equipment': equipment})
         targets[alias] = {'name': ex['name'], 'before': before, 'tracks': tracks, 'muscle': muscle,
                           'planned_sessions': planned_sessions}
-    axes['progression']['comparable'] = any(row['comparison_fact'] for t in wire_targets
-                                            for eq in t['equipment'] for row in eq['series'])
+    options = [eq for t in wire_targets for eq in t['equipment']]
+    comparable = any(eq['coverage'] in ('comparable', 'partial') for eq in options)
+    complete = bool(options) and all(eq['coverage'] == 'comparable' for eq in options)
+    axes['progression'].update(
+        period='relative_to_last_session', unit='within_segment_sessions',
+        samples=sum(s['comparable_samples'] for s in series), eligible_samples=eligible_samples,
+        signals=sorted(valid_signals), comparable=comparable,
+        status='ok' if complete else 'partial' if comparable else 'insufficient',
+        assessed_trend_series=sum(row['trend_assessed'] for eq in options for row in eq['series']),
+        origins={key: record_aggregate for key in ('signals', 'samples', 'eligible_samples',
+                                                    'comparable', 'status', 'assessed_trend_series')},
+    )
     limits = {kind: list(LIMITS[kind]) for kind in KINDS if kind != 'position'}
     limits['position'] = [1, len(exercises)]
     selected = select_science(profile['goal'], axes, KINDS)
     papers = {p['evidence_id']: p for p in selected}
     missing = {'actual_rest': True, 'actual_sequence': True, 'weekly_plan': not profile.get('weekly_plan'),
-               'units_or_history': any(c['status'] != 'comparable' for c in coverage)}
+               'units_or_history': not complete}
     model = {'goal': profile['goal'], 'priority': profile['priority'], 'axes': axes,
              'targets': wire_targets, 'facts': list(facts.values()), 'limits': limits,
              'science': selected, 'missing': missing}

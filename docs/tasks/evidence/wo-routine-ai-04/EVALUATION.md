@@ -38,6 +38,18 @@ python -m dev.ai04_eval validator
 
 카탈로그 7건은 `workout-mcp/backend/routine_review_science.json`에 있다. [승인 근거와 출처](ACCEPTANCE.md)의 원문/서지 정보를 대조했다. PubMed·출판사 초록 또는 원문 확인 범위는 카드별 verification에 기록했다. 연구 등급은 연구 설계의 설명이다. 가중치를 이용해 특정 개인의 최적 세트나 휴식을 계산하지 않는다. 2024년 휴식 메타분석은 이미 긴 휴식의 추가 연장 효과가 불확실하다고 보고한다. 그러므로 150→180초는 새로운 값을 표현할 수 있는지 확인하는 예다. [Singer 등 원문](https://doi.org/10.3389/fspor.2024.1429789)
 
+### 재리뷰에서 남은 P1 세 건
+
+재리뷰 대상은 `c4e662b0`이다. 제품 코드 수정 전에 모의 전송 및 저장 키 테스트 14건의 실패를 [첫 테스트 커밋](https://github.com/hos0ek71/hos0ek71-workout-mobile/commit/4faaba31ba228d1914434a1f55916df40c1f520e)에 기록했다. 같은 날의 충돌 기록을 역순으로 배치한 6건이 추론에 도달하는 사례도 [두 번째 테스트 커밋](https://github.com/hos0ek71/hos0ek71-workout-mobile/commit/0538f2833bb23a0c869d57cb3b7f58cc5f1e380b)에서 재현했다. 두 실험 모두 모의 전송을 사용했다.
+
+| 결함 | 재현 입력과 수정 후 관찰 기준 | 영구 회귀 파일 |
+|---|---|---|
+| R01 | 한 합성 계정에서 같은 날 같은 벤치프레스 35kg 기록을 두 번 입력하면 분석 전에 레시피를 거절한다. 반복수·중량·단위가 달라도 같은 저장 키다. 다른 날짜, 다른 종목, 같은 날의 서로 다른 기구와 기구 미지정 기록은 각각 보존한다. | `workout-mcp/tests/test_ai04_synthetic_record_identity.py` |
+| R03 | 공개된 세 목표의 개발 사례를 새 이름과 채점 설명으로 다시 등록하면 실제 모델 입력의 지문이 일치해 첫 호출과 예산 예약 전에 중단한다. 같은 저장 키의 충돌 행을 역순으로 등록하면 레시피 자체가 거절된다. 독립 자료를 임의로 대체하거나 표본을 줄이지 않는다. | `test_ai04_development_exclusion.py`, `test_ai04_synthetic_record_identity.py`, `test_ai04_review_evaluation_regression.py` |
+| R05 | 새 중량을 한 번 수행한 경우 비교값이 없다. 같은 조건의 기록이 두 번이면 두 수행을 비교할 수 있고 장기 추세는 미판정이다. 모델에 전달하는 축과 기구의 비교 상태, 누락 설명, 구간별 추세 판정을 실제 비교값에 연결한다. | `workout-mcp/tests/test_ai04_comparison_metadata.py` |
+
+개발 레시피의 입력 지문은 현재 모델 설정으로 다시 계산한다. 공개된 프로토콜 리허설은 예산·중단·채점 절차를 모의 환경에서 확인하는 데 사용하고, 실제 독립 실험의 표본에서는 제외한다. 최종 HEAD별 전체 회귀·CI 결과와 구현에서 분리한 재리뷰 기록은 [PR #10](https://github.com/hos0ek71/hos0ek71-workout-mobile/pull/10)에 보관한다.
+
 ## 독립 품질 평가 준비
 
 현재 등록된 실측 실험은 0건이다. 모의 검사 통과로 추천 품질을 평가하거나 유료 전송을 열 수 없다. 먼저 아래 값을 저장한 뒤 독립 작성자가 개발 fixture와 구별되는 사례·채점표를 작성한다.

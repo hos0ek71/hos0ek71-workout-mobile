@@ -4,6 +4,7 @@ from copy import deepcopy
 
 from backend.routine_review_analysis import analyze
 from backend.routine_review_synthesis import _fixture, evaluate_fixture
+from test_ai04_evaluation_gates import assert_published_input
 from test_routine_ai04_contract import SyntheticTransport
 
 
@@ -16,6 +17,7 @@ def capture(monkeypatch, snapshot, profile):
     assert (snapshot, profile) == original
     assert result['axes'] == report['axes']
     request, = transport.requests
+    assert_published_input(snapshot, profile)
     return request, {fact['id']: fact for fact in request['facts']}
 
 

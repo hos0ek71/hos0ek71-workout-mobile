@@ -20,7 +20,8 @@ from backend.routine_review_holdout import GOALS, _bind_live_case, approved_mani
 from backend.routine_review_ai04 import model_request
 from backend.routine_review_ai04_projection import project
 from backend.routine_review_analysis import analyze
-from backend.routine_review_synthesis import EXPERIMENT_CASES, _fixture, evaluate_fixture
+from backend.routine_review_synthesis import evaluate_fixture
+from .ai04_development import development_inputs
 from .ai04_packets import postcheck_summary, precheck_summary, public_answer
 from .ai04_validator import validate_development_cases
 
@@ -37,7 +38,8 @@ def utc_day():
 def config_digest():
     files = list((ROOT / 'workout-mcp/backend').glob('*.py'))
     files += list((ROOT / 'workout-mcp/backend').glob('routine_review_science*.json'))
-    files += [Path(__file__), HERE / 'ai04_validator.py', HERE / 'ai04_grading.py', HERE / 'ai04_packets.py']
+    files += [Path(__file__), HERE / 'ai04_validator.py', HERE / 'ai04_grading.py', HERE / 'ai04_packets.py',
+              HERE / 'ai04_development.py']
     files.extend(sorted((ROOT / 'workout-mcp/config').rglob('*.json')))
     digest = hashlib.sha256()
     for path in sorted(files):
@@ -102,7 +104,7 @@ def preflight(plan, used_today, account):
         raise ValueError('incomplete sealed case or rubric')
     if len({r['id'] for r in cases}) != len(cases):
         raise ValueError('repeated sealed case ID')
-    known = {prompt_fingerprint(*_fixture(case)) for case in EXPERIMENT_CASES}
+    known = {prompt_fingerprint(snapshot, profile) for snapshot, profile in development_inputs()}
     sealed = set()
     counts = Counter()
     for row in cases:

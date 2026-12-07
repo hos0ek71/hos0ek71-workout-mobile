@@ -27,6 +27,10 @@ changes의 각 항목은 고유 key, target(별칭), kind, after, priority(중�
 facts,science,reason,uncertainty,requires(선행 key 목록)를 갖는다. before는 서버에서 구한다.
 sets,reps(하한·상한 쌍),rest_seconds,position만 선택 변경에 넣는다. 관련 대상 자신의 사실을 인용한다.
 facts의 observed는 기록, planned는 계획, derived는 서버가 계산·분류한 지표다.
+과부하 축의 samples는 각 구간의 기록 횟수 합계이고 eligible_samples는 단위·시점·기록 조건이 맞는
+횟수다. 기구의 comparable은 모든 구간에 실제 비교값(comparison_fact)이 있다는 뜻이고 partial은
+일부에만 있다는 뜻이다. 축의 comparable은 한 구간 이상에 비교값이 있음을 뜻한다. 실제 비교값이
+있어도 trend_assessed가 참인 구간에서만 장기 수행 추세가 판정됐다.
 운동량 증가에는 관련된 각 기구의 같은 조건 수행 비교값, 현재 목표와 최근 직접 세트, 적용 가능한
 볼륨 연구를 인용한다. 표본 수만으로 수행의 변화를 판단하지 않는다. 직접·간접 연구의 적용 범위를
 구별하고 간접 적용에는 한계를 명시한다. 네가 제안한 개인 설정값을 연구가 입증한 최적값으로 쓰지 않는다. 종목 추가·삭제·교체·주간 배치는 directions에서만 논의한다. 원인·수치를 만들지 말고

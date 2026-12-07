@@ -6,6 +6,7 @@ import pytest
 
 from backend.routine_review_analysis import analyze
 from backend.routine_review_synthesis import _fixture, evaluate_fixture
+from test_ai04_evaluation_gates import assert_published_input
 from test_routine_ai04_contract import SyntheticTransport, reply, rest
 
 
@@ -23,6 +24,7 @@ def assess(snapshot, profile, make_changes):
     with patch('backend.routine_review_synthesis._fixture', return_value=(snapshot, profile)):
         result = asyncio.run(evaluate_fixture('priority', transport, mode='gemma'))
     assert len(transport.requests) == 1
+    assert_published_input(snapshot, profile)
     return result
 
 

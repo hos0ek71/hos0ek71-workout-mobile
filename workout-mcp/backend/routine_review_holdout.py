@@ -62,6 +62,7 @@ def expand_recipe(recipe):
         raise ValueError('invalid synthetic context')
     as_of = date(2026, 12, 2)
     records = []
+    identities = set()
     for row in sessions:
         if not isinstance(row, list) or len(row) != 6:
             raise ValueError('invalid synthetic session')
@@ -78,8 +79,16 @@ def expand_recipe(recipe):
         day = as_of - timedelta(days=integer(days_ago, 0, 365))
         item = {'routine': routine, 'routine_version': 2, 'exercise': exercise['name'],
                 'date': day.isoformat(), 'record': record}
+        # Each recipe represents one owner and routine. Match the two workout
+        # store keys so distinct payloads cannot count as independent sessions.
         if option:
-            item['equipment_id'] = options[option - 1]['id']
+            item.update(slot_id=exercise['slot_id'], equipment_id=options[option - 1]['id'])
+            identity = (day, item['slot_id'], item['equipment_id'])
+        else:
+            identity = (day, item['exercise'])
+        if identity in identities:
+            raise ValueError('duplicate synthetic record')
+        identities.add(identity)
         records.append(item)
     return ({'routine': routine, 'today': as_of.isoformat(), 'base_version': 2,
              'routines': routines, 'records': records},

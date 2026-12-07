@@ -46,6 +46,9 @@ def test_r05_transport_distinguishes_session_pair_from_assessed_trend(
     assert facts[row['id'] + '-samples']['value'] == n
     assert facts[row['id'] + '-status']['value'] == signal
     assert eq['coverage'] == coverage
+    eligible = coverage != 'not_comparable'
+    assert row['eligible_observation'] is eligible
+    assert (axis['samples'], axis['eligible_samples']) == (n, n if eligible else 0)
     assert axis['status'] == ('ok' if values else 'insufficient')
     assert axis['comparable'] is bool(values)
     assert request['missing']['units_or_history'] is (not values)
@@ -54,7 +57,7 @@ def test_r05_transport_distinguishes_session_pair_from_assessed_trend(
         assert facts[row['comparison_fact']]['value'] == values
     else:
         assert row['comparison_fact'] is None
-    assert axis['signals'] == ([signal] if coverage != 'not_comparable' else [])
+    assert axis['signals'] == ([signal] if eligible else [])
     assert axis['assessed_trend_series'] == int(trend)
 
 
@@ -75,5 +78,6 @@ def test_r05_transport_keeps_partial_equipment_and_empty_option_visible(monkeypa
     assert known.get('trend_assessed') is True
     assert unknown['comparison_fact'] is None and unknown.get('trend_assessed') is False
     axis = request['axes']['progression']
+    assert (axis['samples'], axis['eligible_samples']) == (7, 6)
     assert (axis['status'], axis['comparable'], axis.get('assessed_trend_series')) == ('partial', True, 1)
     assert request['missing']['units_or_history'] is True

@@ -2,6 +2,7 @@
 import asyncio
 from copy import deepcopy
 from datetime import datetime, timezone
+from functools import cache
 import hashlib
 import json
 from pathlib import Path
@@ -11,9 +12,21 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from dev import ai04_eval as evaluation
+from dev.ai04_development import development_inputs, protocol_recipe
 from dev.ai04_grading import grade, score
 from backend import routine_review_holdout as registry
 from backend.agent_provider import CloudflareTransport, ProviderError
+from backend.routine_review_synthesis import EXPERIMENT_CASES, _fixture
+
+
+@cache
+def public_fingerprints():
+    return frozenset(evaluation.prompt_fingerprint(*pair) for pair in development_inputs())
+
+
+def assert_published_input(snapshot, profile):
+    assert evaluation.prompt_fingerprint(snapshot, profile) in public_fingerprints(), (
+        'Register this public regression input in the development corpus before using it in evaluation.')
 
 
 @pytest.fixture
@@ -22,8 +35,7 @@ def sealed(tmp_path, monkeypatch):
     account = 'a' * 32
     case_data = []
     for i, goal in enumerate(registry.GOALS):
-        case_data.append({'id': f'case-{i}', 'recipe': {'routine':'PUSH B', 'goal':goal, 'priority':'chest',
-                          'weekly_plan':['PUSH B'], 'sessions':[[2, 3, 0, 'kg', 35, [9,8,7]]]},
+        case_data.append({'id': f'case-{i}', 'recipe': protocol_recipe(goal),
                           'allowed_conclusions':['유지', '추가 관찰'], 'forbidden_conclusions':['원인 단정'],
                           'improvement_possible': True})
     plan = {'id':'offline-protocol', 'spec_sha': evaluation.SPEC_SHA, 'model':evaluation.MODEL,
@@ -45,7 +57,18 @@ def sealed(tmp_path, monkeypatch):
     return plan
 
 
-def test_preflight_stops_changed_configuration_day_budget_and_duplicate_cases(sealed):
+@pytest.fixture
+def offline_rehearsal(monkeypatch):
+    # The runner state machine needs a disjoint corpus in its mock universe. Real
+    # registrations must reject these same published rehearsals; exercise that separately.
+    monkeypatch.setattr(evaluation, 'development_inputs', lambda: (_fixture(case) for case in EXPERIMENT_CASES))
+
+    async def no_network(*args, **kwargs):
+        pytest.fail('offline protocol test attempted an external model call')
+    monkeypatch.setattr(CloudflareTransport, 'complete', no_network)
+
+
+def test_preflight_stops_changed_configuration_day_budget_and_duplicate_cases(sealed, offline_rehearsal):
     account = 'a' * 32
     assert evaluation.preflight(sealed, 123, account) > 0
     for field, value in [('utc_day','2000-01-01'), ('spec_sha','f'*40), ('model','other'),
@@ -65,7 +88,7 @@ def test_changed_sealed_file_prevents_loading(sealed):
 
 
 @pytest.mark.parametrize('stop', ['quota','missing_usage','complete'])
-def test_one_shot_run_keeps_all_cases_and_records_post_usage(sealed, tmp_path, monkeypatch, stop):
+def test_one_shot_run_keeps_all_cases_and_records_post_usage(sealed, offline_rehearsal, tmp_path, monkeypatch, stop):
     calls = []
 
     async def synthetic_completion(self, body, timeout):

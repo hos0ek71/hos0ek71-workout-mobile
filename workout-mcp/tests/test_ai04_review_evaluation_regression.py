@@ -6,7 +6,7 @@ import json
 
 import pytest
 
-from test_ai04_evaluation_gates import sealed
+from test_ai04_evaluation_gates import offline_rehearsal, sealed
 from test_routine_ai04_contract import SyntheticTransport, reply, rest
 from dev import ai04_eval as evaluation
 from backend import routine_review_holdout as registry
@@ -21,7 +21,7 @@ def reseal(plan):
         plan['id']: hashlib.sha256(raw).hexdigest()}))
 
 
-def test_r03_six_recipes_three_wire_inputs_stop_without_inference(sealed, monkeypatch, tmp_path):
+def test_r03_six_recipes_three_wire_inputs_stop_without_inference(sealed, offline_rehearsal, monkeypatch, tmp_path):
     for case in sealed['cases']:
         case['recipe']['weekly_plan'] = ['PUSH B', 'PULL B']
     extras = deepcopy(sealed['cases'])
@@ -43,17 +43,17 @@ def test_r03_six_recipes_three_wire_inputs_stop_without_inference(sealed, monkey
     async def forbidden(*args, **kwargs):
         pytest.fail('external transport must remain untouched')
     monkeypatch.setattr(CloudflareTransport, 'complete', forbidden)
-    with pytest.raises(ValueError, match='duplicat|development'):
+    with pytest.raises(ValueError, match='duplicat.*permuted'):
         asyncio.run(evaluation.run_live(sealed['id'], used_today=0, state_dir=tmp_path/'results'))
     assert not (tmp_path/'results').exists()
 
 
-def test_r03_renamed_development_case_rejected(sealed):
+def test_r03_renamed_development_case_rejected(sealed, offline_rehearsal):
     # "unknown" has no records and no weekly plan; case ID and grader rubric vary.
     row = next(c for c in sealed['cases'] if c['recipe']['goal'] == 'hypertrophy')
     row['id'] = 'renamed'
     row['recipe'].update(sessions=[], weekly_plan=[], priority='balanced')
-    with pytest.raises(ValueError, match='duplicat|development'):
+    with pytest.raises(ValueError, match='duplicat.*renamed'):
         evaluation.preflight(sealed, 0, 'a'*32)
 
 
@@ -135,7 +135,7 @@ def test_r04_baseline_has_same_shape_and_marks_absent_provenance():
     assert all(type(x) is dict and x['science_ids'] is None for x in baseline['uncertain'])
 
 
-def test_r04_integrity_rejection_keeps_only_bounded_precheck_diagnostics(sealed, monkeypatch, tmp_path):
+def test_r04_integrity_rejection_keeps_only_bounded_precheck_diagnostics(sealed, offline_rehearsal, monkeypatch, tmp_path):
     secret_marker = 'SHOULD-NOT-BE-STORED-RAW'
     change = rest(secret_marker)
     change['reason'] = secret_marker
@@ -157,7 +157,7 @@ def test_r04_integrity_rejection_keeps_only_bounded_precheck_diagnostics(sealed,
     assert not any(secret_marker in path.read_text() for path in (tmp_path/'results').rglob('*.json'))
 
 
-def test_r04_private_trace_links_each_submitted_change_to_its_disposition(sealed, monkeypatch, tmp_path):
+def test_r04_private_trace_links_each_submitted_change_to_its_disposition(sealed, offline_rehearsal, monkeypatch, tmp_path):
     async def local_response(self, body, timeout):
         dto = json.loads(body['messages'][-1]['content'])
         study = 'SCI-REST-2024' if dto['goal'] == 'hypertrophy' else 'SCI-REST-STRENGTH'
