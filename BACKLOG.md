@@ -7,7 +7,7 @@
 | IDEA-001 | Dev Workflow MCP — 사용자 중심 AI 개발 자동화 | DEFERRED | 선행 [DH-01 테스트 명세 기반 하네스](docs/tasks/dev-harness-foundation.md) 구성·실행기 승인; Work 이벤트 자동화는 보류 | [제안서](https://github.com/hos0ek71/my_skills/blob/e234ddcead98c3fa4c068074f992e6ccf3b6d2e9/docs/proposals/dev-workflow-mcp.md) |
 | IDEA-002 | Workout Hybrid Routing — 자체 의도 판단과 Gemma 결합 | DESIGNING | [B3-3 명세 초안](docs/tasks/workout-agent-hybrid-routing.md)의 직접 처리 범위·응답 계약·평가 기준 승인 대기 | [제안서](docs/proposals/workout-hybrid-routing.md) |
 | IDEA-003 | Workout Routine Presets — 운동 프로그램 저장 및 전환 | DEFERRED | 버전 기반 저장과 루틴 ID·초안·이력 보존 설계 | [제안서](docs/proposals/workout-routine-presets.md) |
-| IDEA-004 | Workout Embedded AI Agents — 운동 기능 내장형 분석·추천·실행 | 구현 병합 · 후속 평가 대기 | [루틴 종합 점검 B안](docs/tasks/workout-routine-review.md) · [원본 PR #22](https://github.com/hos0ek71/my_skills/pull/22) | [제안서](docs/proposals/workout-embedded-ai-agents.md) |
+| IDEA-004 | Workout Embedded AI Agents — 운동 기능 내장형 분석·추천·실행 | 루틴 점검 병합 · AI-04 합성 추천 구현 검토 중 · 실제 품질 평가 별도 승인 대기 | [루틴 종합 점검 B안](docs/tasks/workout-routine-review.md) · [원본 PR #22](https://github.com/hos0ek71/my_skills/pull/22) · [AI-04 명세](docs/tasks/workout-routine-ai-04.md) · [PR #10](https://github.com/hos0ek71/hos0ek71-workout-mobile/pull/10) | [제안서](docs/proposals/workout-embedded-ai-agents.md) |
 
 ## 운영 방법
 

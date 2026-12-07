@@ -5,6 +5,7 @@ a user-supplied goal, account snapshot, exercise name, prompt or report.
 """
 import asyncio
 import json
+import os
 from datetime import date, timedelta
 from time import monotonic
 
@@ -17,6 +18,7 @@ from .routines import default_internal, to_public
 
 
 CASES = ('priority', 'steady', 'unknown')
+EXPERIMENT_CASES = (*CASES, 'priority-strength', 'priority-maintenance', 'decline-strength')
 SIGNALS = {'up', 'hold', 'down', 'stall', 'weight_up', 'adapting',
            'collecting', 'incomplete', 'stale', 'none'}
 PROMPT = (
@@ -30,8 +32,11 @@ PROMPT = (
 
 
 def _fixture(case):
-    if case not in CASES:
+    if type(case) is not str:
         raise ValueError('unknown synthetic review case')
+    if case not in EXPERIMENT_CASES:
+        from .routine_review_holdout import resolve_registered
+        return resolve_registered(case)
     end = date(2026, 11, 30)
     records = []
     if case != 'unknown':
@@ -40,15 +45,17 @@ def _fixture(case):
                 'routine': 'PUSH B',
                 'exercise': '벤치프레스',
                 'date': (end - timedelta(weeks=week)).isoformat(),
-                'record': {'reps': [12, 12, 12], 'weights': [40, 40, 40], 'unit': 'kg'},
+                'record': {'reps': [9 if case == 'decline-strength' and week < 3 else 12] * 3,
+                           'weights': [40, 40, 40], 'unit': 'kg'},
             })
     snapshot = {
         'routine': 'PUSH B', 'today': '2026-12-02', 'base_version': 2,
         'routines': to_public(default_internal()), 'records': records,
     }
     profile = {
-        'goal': 'maintenance' if case == 'steady' else 'hypertrophy',
-        'priority': 'chest' if case == 'priority' else 'balanced',
+        'goal': {'steady': 'maintenance', 'priority-maintenance': 'maintenance',
+                 'priority-strength': 'strength', 'decline-strength': 'strength'}.get(case, 'hypertrophy'),
+        'priority': 'balanced' if case in ('steady', 'unknown') else 'chest',
         'weekly_plan': [] if case == 'unknown' else ['PUSH B', 'PULL B'],
     }
     return snapshot, profile
@@ -113,8 +120,15 @@ def _resolve(output, report):
     return {**report, 'source': 'model', 'candidates': candidates, 'synthesis': synthesis}
 
 
-async def evaluate_fixture(case, transport):
+async def evaluate_fixture(case, transport, *, mode=None, live=False, deadline=None):
     started = monotonic()
+    if mode is not None or os.getenv('WORKOUT_ROUTINE_REVIEW_EXPERIMENT') == 'ai04':
+        from .routine_review_ai04 import _evaluate, recommendation_mode
+        mode = recommendation_mode() if mode is None else mode
+        limit = min(deadline, started + 8) if deadline is not None else started + 8
+        return await _evaluate(case, transport, mode, live, limit)
+    if live or case not in CASES:
+        raise ValueError('unknown synthetic review case')
     snapshot, profile = _fixture(case)
     report = analyze(snapshot, profile)
     projection = json.dumps(_project(report, profile), ensure_ascii=False, separators=(',', ':'))

@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 
 import '../../core/workout_repository.dart';
 import 'review_chat.dart';
@@ -103,36 +104,58 @@ class _ReviewScreenState extends State<ReviewScreen> {
             const Text('로컬 어댑터에서 루틴 점검을 활성화해 주세요.'),
           if (model.loaded && model.reviewEnabled && report == null) ...[
             if (model.routines.isEmpty) const Text('점검할 루틴이 없습니다.'),
-            _select('루틴', model.routine, {
-              for (final r in model.routines)
-                r['id'] as String: (r['label'] ?? r['id']) as String,
-            }, (value) => model.routine = value),
-            _select('운동 목표', model.goal, const {
-              'strength': '근력 향상',
-              'hypertrophy': '근육 발달',
-              'maintenance': '현재 수준 유지',
-            }, (value) => model.goal = value),
-            _select('우선 부위', model.priority, const {
-              'balanced': '전체 균형',
-              'chest': '가슴',
-              'shoulders': '어깨',
-              'back': '등',
-              'legs': '하체',
-              'arms': '팔',
-              'core': '코어',
-            }, (value) => model.priority = value),
-            ExpansionTile(
-              title: const Text('주간 루틴 계획 (선택)'),
-              children: [
+            if (model.reviewProfiles != null &&
+                model.reviewProfiles!.isNotEmpty) ...[
+              Text('합성 점검 · ${model.routine}'),
+              _select(
+                '운동 목표',
+                model.goal,
+                {
+                  for (final p in model.reviewProfiles!)
+                    p['goal'] as String: goalLabels[p['goal']]!,
+                },
+                (value) => model.chooseProfile(
+                  model.reviewProfiles!.firstWhere((p) => p['goal'] == value),
+                ),
+              ),
+              Text('우선 부위 · ${priorityLabels[model.priority]}'),
+              Text(
+                '주간 계획 · ${model.week.entries.map((r) => "${r.key} ${r.value}회").join(', ')}',
+              ),
+            ] else if (model.reviewProfiles == null) ...[
+              _select('루틴', model.routine, {
                 for (final r in model.routines)
-                  _select(
-                    '${r['label'] ?? r['id']} 주간 계획 횟수',
-                    '${model.week[r['id']] ?? 0}',
-                    {for (var n = 0; n <= 7; n++) '$n': n == 0 ? '미지정' : '$n회'},
-                    (value) => model.week[r['id'] as String] = int.parse(value),
-                  ),
-              ],
-            ),
+                  r['id'] as String: (r['label'] ?? r['id']) as String,
+              }, (value) => model.routine = value),
+              _select(
+                '운동 목표',
+                model.goal,
+                goalLabels,
+                (value) => model.goal = value,
+              ),
+              _select(
+                '우선 부위',
+                model.priority,
+                priorityLabels,
+                (value) => model.priority = value,
+              ),
+              ExpansionTile(
+                title: const Text('주간 루틴 계획 (선택)'),
+                children: [
+                  for (final r in model.routines)
+                    _select(
+                      '${r['label'] ?? r['id']} 주간 계획 횟수',
+                      '${model.week[r['id']] ?? 0}',
+                      {
+                        for (var n = 0; n <= 7; n++)
+                          '$n': n == 0 ? '미지정' : '$n회',
+                      },
+                      (value) =>
+                          model.week[r['id'] as String] = int.parse(value),
+                    ),
+                ],
+              ),
+            ],
             FilledButton(
               onPressed: idle && model.canAnalyze ? model.analyze : null,
               child: const Text('분석하기'),
@@ -140,14 +163,24 @@ class _ReviewScreenState extends State<ReviewScreen> {
           ],
           if (report != null && proposal == null) ...[
             Text('점검 결과', style: Theme.of(context).textTheme.titleLarge),
-            Text('서버 분석 · 루틴 버전 ${report['base_version']}'),
+            Text(
+              '${model.recommendation!.label} · 루틴 버전 ${report['base_version']}',
+            ),
+            Text(
+              '운동 목표 · ${goalLabels[report['goal'] ?? model.goal]} / 우선 부위 · ${priorityLabels[report['priority'] ?? model.priority]}',
+            ),
+            if (model.recommendation!.message.isNotEmpty)
+              Semantics(
+                liveRegion: true,
+                child: Text(model.recommendation!.message),
+              ),
             for (final section in {
-              'keep': '유지할 점',
-              'advice': '개선 방향',
-              'uncertain': '판단을 보류한 점',
+              '유지할 점': _findingLines(report, 'keep'),
+              '개선 방향': _findingLines(report, 'advice'),
+              '판단을 보류한 점': _findingLines(report, 'uncertain'),
             }.entries)
-              if (lines(report[section.key]).isNotEmpty)
-                _section(section.value, lines(report[section.key])),
+              if (section.value.isNotEmpty)
+                _section(section.key, section.value),
             for (final axis in objects(report['axes']))
               ExpansionTile(
                 title: Text(axis['title'] as String),
@@ -158,6 +191,14 @@ class _ReviewScreenState extends State<ReviewScreen> {
                 ],
               ),
             ..._candidates(report),
+            if (objects(report['science_evidence']).isNotEmpty)
+              ExpansionTile(
+                title: const Text('운동과학 근거'),
+                children: [
+                  for (final card in objects(report['science_evidence']))
+                    _paper(card),
+                ],
+              ),
             if (objects(report['candidates']).isNotEmpty)
               FilledButton(
                 onPressed: idle && model.selected.isNotEmpty
@@ -208,6 +249,83 @@ class _ReviewScreenState extends State<ReviewScreen> {
     ),
   );
 
+  Map<dynamic, String> _records(Json report) => {
+    for (final axis in objects(report['axes']))
+      for (final e in objects(axis['evidence'])) e['id']: e['text'] as String,
+  };
+
+  List<String> _findingLines(Json report, String key) {
+    final groups = report['findings'];
+    final rows = groups is Json
+        ? objects(
+            groups[{
+              'keep': 'keep',
+              'advice': 'directions',
+              'uncertain': 'defer',
+            }[key]],
+          )
+        : <Json>[];
+    final records = _records(report);
+    final science = {
+      for (final s in objects(report['science_evidence']))
+        s['evidence_id']: s['title'],
+    };
+    final notes = lines(report[key]);
+    return [
+      ...notes.where((v) => !rows.any((row) => row['reason'] == v)),
+      for (final row in rows)
+        [
+          row['reason'],
+          row['uncertainty'],
+          for (final id in lines(row['evidence_ids'])) records[id],
+          for (final id in lines(row['science_ids'])) science[id],
+        ].whereType<String>().where((v) => v.isNotEmpty).join('\n'),
+    ];
+  }
+
+  Widget _paper(Json card) {
+    final uri = Uri.tryParse(
+      card['url'] is String ? card['url'] as String : '',
+    );
+    final valid =
+        uri != null &&
+        uri.scheme == 'https' &&
+        uri.userInfo.isEmpty &&
+        !uri.hasPort &&
+        const {
+          'doi.org',
+          'pubmed.ncbi.nlm.nih.gov',
+          'acsm.org',
+        }.contains(uri.host);
+    return ListTile(
+      title: Text(card['title'] as String),
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final text in [
+            card['finding'],
+            card['limitations'],
+          ].whereType<String>())
+            Text(text),
+          if (valid) SelectableText(uri.toString()),
+        ],
+      ),
+      trailing: valid
+          ? IconButton(
+              icon: const Icon(Icons.copy),
+              tooltip: '공식 출처 주소 복사',
+              onPressed: () async {
+                await Clipboard.setData(ClipboardData(text: uri.toString()));
+                if (mounted)
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('출처 주소를 복사했습니다.')),
+                  );
+              },
+            )
+          : null,
+    );
+  }
+
   Widget _select(
     String label,
     String? value,
@@ -239,9 +357,10 @@ class _ReviewScreenState extends State<ReviewScreen> {
   List<Widget> _candidates(Json report) {
     final candidates = objects(report['candidates']);
     if (candidates.isEmpty) return [const Text('현재 적용할 변경 제안이 없습니다.')];
-    final evidence = {
-      for (final axis in objects(report['axes']))
-        for (final e in objects(axis['evidence'])) e['id']: e['text'] as String,
+    final evidence = _records(report);
+    final papers = {
+      for (final c in objects(report['science_evidence']))
+        c['evidence_id']: c['title'],
     };
     final names = {for (final c in candidates) c['id']: c['exercise']};
     return [
@@ -251,9 +370,19 @@ class _ReviewScreenState extends State<ReviewScreen> {
           title: Text("${c['exercise']} · ${_change(c)}"),
           subtitle: Text(
             [
+              if (c['priority'] is int) '추천 순위 · ${c['priority']}',
               c['reason'] as String,
+              if (c['uncertainty'] is String) c['uncertainty'] as String,
+              if (c['validation'] case final Map validation)
+                for (final warning in lines(validation['warnings']))
+                  '검토 시 주의 · $warning',
               for (final id in lines(c['evidence_ids']))
                 if (evidence[id] != null) evidence[id]!,
+              if (c['validation'] case final Map validation)
+                for (final id in lines(validation['server_evidence_ids']))
+                  if (evidence.containsKey(id)) '서버가 대조한 기록 · ${evidence[id]}',
+              for (final id in lines(c['science_ids']))
+                if (papers[id] is String) papers[id] as String,
               if (lines(c['requires']).isNotEmpty)
                 '함께 선택할 변경 · ${lines(c['requires']).map((id) => names[id]).join(', ')}',
             ].join('\n'),

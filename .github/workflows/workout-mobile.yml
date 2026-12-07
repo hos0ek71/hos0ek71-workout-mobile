@@ -35,6 +35,10 @@ jobs:
           echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
           "$RUNNER_TEMP/flutter/bin/flutter" --version
 
+      - name: Apply Flutter's iOS simulator log-readiness fix
+        if: runner.os == 'macOS'
+        run: bash scripts/prepare-ios-simulator-sdk.sh "$RUNNER_TEMP/flutter"
+
       - name: Resolve Flutter dependencies
         run: flutter pub get --enforce-lockfile
 
@@ -239,10 +243,29 @@ jobs:
             then {head:$sha,os:$os,run_id:$run,attempt:$attempt,prior_history_today:false,confirmed:true,verified_sets:($reps | length)}
             else error("native confirmation read-back mismatch") end' > "$RUNNER_TEMP/native-result.json"
 
+      - name: Confirm a single AI-04 selection on a fresh synthetic fixture
+        run: |
+          set -euo pipefail
+          "$RUNNER_TEMP/workout-venv/bin/python" -m dev.server --review-ai04 priority --port 8766 > "$RUNNER_TEMP/ai04-adapter.log" 2>&1 &
+          adapter_pid=$!
+          trap 'kill "$adapter_pid" 2>/dev/null || true; wait "$adapter_pid" || true' EXIT
+          curl --fail --silent --show-error --retry 30 --retry-connrefused --retry-delay 1 http://127.0.0.1:8766/dev/status |
+            jq -e '.synthetic and .review and (.review_profiles | length > 0)'
+          device_args=(--dart-define=WORKOUT_DEV_URL=http://127.0.0.1:8766)
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            adb -s "$WORKOUT_TEST_DEVICE" reverse tcp:8766 tcp:8766
+            device_args+=(--no-enable-impeller)
+          fi
+          flutter test --no-pub --reporter expanded -d "$WORKOUT_TEST_DEVICE" "${device_args[@]}" integration_test/routine_ai04_test.dart
+          jq -n --arg head "$GITHUB_SHA" --arg os "$RUNNER_OS" --argjson run "$GITHUB_RUN_ID" --argjson attempt "$GITHUB_RUN_ATTEMPT" \
+            '{head:$head,os:$os,run_id:$run,attempt:$attempt,gemma_calls:0,selected:"rest_seconds",old_seconds:150,new_seconds:180}' > "$RUNNER_TEMP/ai04-native-result.json"
+
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: native-${{ runner.os }}-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/native-result.json
+          path: |
+            ${{ runner.temp }}/native-result.json
+            ${{ runner.temp }}/ai04-native-result.json
           if-no-files-found: error
           retention-days: 7
 

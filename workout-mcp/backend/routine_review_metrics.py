@@ -111,7 +111,7 @@ def weekly_plan(routines, ids):
     return {'direct_sets': direct, 'assisting_sets': assisting, 'sessions_by_muscle': sessions}
 
 
-def tracks(exercise, routine_id, rows, today, version):
+def tracks(exercise, routine_id, rows, today, version, *, include_comparison=False):
     """Never pool different options, units of unknown scale, or changed routine versions."""
     by_track = defaultdict(list)
     options = {option['id']: option['label'] for option in exercise.get('equipment_options', ())}
@@ -161,6 +161,10 @@ def tracks(exercise, routine_id, rows, today, version):
                        'three_at_top': len(tops) >= 3 and all(tops[-3:]),
                        'three_extra': len(segment) >= 3 and all(len(s['reps']) > exercise['sets']
                                                                for s in segment[-3:])})
+        if include_comparison:
+            # Same segment/window as progress._status; a new-weight event is not
+            # evidence of a decline against sessions at the previous weight.
+            series[-1]['recent_segment_totals'] = [s['total'] for s in segment[-6:]]
     return series, excluded, unassignable
 
 

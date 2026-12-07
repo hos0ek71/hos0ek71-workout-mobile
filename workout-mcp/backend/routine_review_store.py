@@ -69,8 +69,8 @@ class ReviewStore:
         except psycopg.Error:
             raise ReviewError(503, 'review_unavailable') from None
 
-    def snapshot(self, connection, owner, routine):
-        day = date.fromisoformat(today())
+    def snapshot(self, connection, owner, routine, *, as_of=None):
+        day = date.fromisoformat(as_of or today())
         start = day - timedelta(days=day.weekday() + 8 * 7)
         version, public = self.workout._current_routines(connection, owner)
         if public is None:
