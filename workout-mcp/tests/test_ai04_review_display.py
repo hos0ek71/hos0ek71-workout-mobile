@@ -21,6 +21,7 @@ def test_after_model_error_axes_survive_but_stale_choice_and_preview_do_not(host
                 'limitations': '실제 휴식 미기록', 'knowledge_version': 'syn1'}]
             report['candidates'] = [{'id': 'c', 'kind': 'rest_seconds', 'exercise': '하이로우',
                 'reason': '계획 휴식 조정', 'uncertainty': '실제 휴식 미기록', 'before': 150,
+                'validation': {'status': 'caution', 'warnings': ['이 변경 수치는 개인별 최적값으로 검증되지 않았습니다.']},
                 'after': 180, 'evidence_ids': [], 'science_ids': ['ref']}]
             if calls:
                 report['recommendation'].update(status='model_error', error_code='model_timeout')
@@ -34,6 +35,7 @@ def test_after_model_error_axes_survive_but_stale_choice_and_preview_do_not(host
         region.get_by_role('button', name='분석하기').click()
         expect(region.get_by_role('link', name='검증된 휴식 연구').first).to_have_attribute(
             'href', 'https://doi.org/10.3389/fspor.2024.1429789')
+        expect(region.get_by_text('이 변경 수치는 개인별 최적값으로 검증되지 않았습니다.', exact=False)).to_be_visible()
         region.get_by_role('checkbox').check()
         expect(region.get_by_role('button', name='선택한 변경 미리보기')).to_be_enabled()
         region.get_by_role('button', name='조건 다시 선택').click()

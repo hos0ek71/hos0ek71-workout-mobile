@@ -89,6 +89,10 @@ void main() {
           'after': 180,
           'reason': '다음 운동에서 관찰',
           'uncertainty': '실제 휴식 미기록',
+          'validation': {
+            'status': 'caution',
+            'warnings': ['이 변경 수치는 개인별 최적값으로 검증되지 않았습니다.'],
+          },
           'evidence_ids': ['fact'],
           'science_ids': ['study'],
         },
@@ -110,6 +114,13 @@ void main() {
       '벤치프레스 · 계획 휴식 150초 → 180초',
     );
     expect(checkbox, findsOneWidget);
+    expect(
+      find.descendant(
+        of: checkbox,
+        matching: find.textContaining('개인별 최적값으로 검증되지 않았습니다'),
+      ),
+      findsOneWidget,
+    );
     final citation = find.descendant(
       of: checkbox,
       matching: find.textContaining('휴식과 근력 연구'),
