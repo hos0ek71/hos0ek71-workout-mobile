@@ -1,6 +1,7 @@
 """Blinded grading data and private before-validation diagnostics for synthetic evaluation."""
 import json
 import re
+from collections import Counter, defaultdict
 
 from backend.routine_review_ai04_validation import InvalidRecommendation, parse_completion, same_value
 
@@ -21,6 +22,91 @@ def _proposal_value(kind, value):
     elif kind is not None and small_integer(value):
         return value
     return None
+
+
+def _finished_groups(graph, roots):
+    """Yield DFS trees in finish order without recursing on model-supplied edges."""
+    seen = set()
+    for root in roots:
+        if root in seen:
+            continue
+        finished = []
+        stack = [(root, False)]
+        while stack:
+            node, returning = stack.pop()
+            if returning:
+                finished.append(node)
+            elif node not in seen:
+                seen.add(node)
+                stack.append((node, True))
+                stack.extend((parent, False) for parent in graph[node])
+        yield finished
+
+
+def _mark_cycles(entries):
+    # Two DFS passes identify every multi-node cycle without marking its dependents.
+    # Self-references are reported separately when resolving the edge.
+    graph = {entry['id']: entry['requires'] for entry in entries}
+    reverse = {alias: [] for alias in graph}
+    for alias, parents in graph.items():
+        for parent in parents:
+            reverse[parent].append(alias)
+    order = [node for group in _finished_groups(graph, graph) for node in group]
+    cyclic = set()
+    for component in _finished_groups(reverse, reversed(order)):
+        if len(component) > 1:
+            cyclic.update(component)
+    for entry in entries:
+        if entry['id'] in cyclic:
+            entry['dependency_errors']['cycle'] = 1
+
+
+def _dependency_trace(rows, keys):
+    """Resolve raw keys only in memory. Never guess between multiple owners."""
+    aliases = [f'change-{i}' for i in range(1, len(rows) + 1)]
+    owners = defaultdict(list)
+    for key, alias in zip(keys, aliases):
+        if key:
+            owners[key].append(alias)
+
+    entries = []
+    for row, key, alias in zip(rows, keys, aliases):
+        errors = Counter()
+        if 'key' not in row:
+            errors['missing_key'] += 1
+        elif not key:
+            errors['invalid_key'] += 1
+        elif len(owners[key]) > 1:
+            errors['duplicate_key'] += 1
+
+        parents = []
+        seen = set()
+        refs = row.get('requires')
+        if 'requires' not in row:
+            errors['missing_requires'] += 1
+        elif not isinstance(refs, list):
+            errors['invalid_requires'] += 1
+        else:
+            for ref in refs:
+                if not isinstance(ref, str) or not ref:
+                    errors['invalid_reference'] += 1
+                    continue
+                if ref in seen:
+                    errors['duplicate_reference'] += 1
+                    continue
+                seen.add(ref)
+                matches = owners.get(ref)
+                if not matches:
+                    errors['unresolved_reference'] += 1
+                elif len(matches) > 1:
+                    errors['ambiguous_reference'] += 1
+                else:
+                    parents.append(matches[0])
+                    if matches[0] == alias:
+                        errors['self_reference'] += 1
+        entries.append({'id': alias, 'requires': parents, 'dependency_errors': dict(errors)})
+    _mark_cycles(entries)
+    return entries
 
 
 def precheck_summary(output, body):
@@ -54,17 +140,16 @@ def precheck_summary(output, body):
                 'has_uncertainty': bool(isinstance(row.get('uncertainty'), str) and row['uncertainty'].strip())}
 
     notes = {group: [note(row) for row in result[group]] for group in ('keep', 'directions', 'defer')}
-    proposals, keys_in_order = [], []
-    for original in result['changes']:
-        row = original if isinstance(original, dict) else {}
-        # Kept in memory only. Preserve the order even for missing or duplicate keys;
-        # such rows are rejected together by the validator.
-        keys_in_order.append(row.get('key') if isinstance(row.get('key'), str) else None)
+    rows = [row if isinstance(row, dict) else {} for row in result['changes']]
+    # postcheck_summary uses these keys in memory to match the validator's dispositions.
+    keys_in_order = [row['key'] if isinstance(row.get('key'), str) else None for row in rows]
+    proposals = []
+    for row, dependencies in zip(rows, _dependency_trace(rows, keys_in_order)):
         target = row.get('target')
         kind = row.get('kind')
         target = target if isinstance(target, str) and target in targets else None
         kind = kind if isinstance(kind, str) and kind in dto['limits'] else None
-        proposals.append({**note(row), 'target': target, 'kind': kind,
+        proposals.append({**dependencies, **note(row), 'target': target, 'kind': kind,
                           'before': targets[target][kind] if target and kind else None,
                           'after': _proposal_value(kind, row.get('after'))})
     return {'structured': True, **notes, 'changes': proposals}, keys_in_order
