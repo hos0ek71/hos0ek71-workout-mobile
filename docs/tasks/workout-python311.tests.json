@@ -1,0 +1,109 @@
+{
+  "schema_version": 1,
+  "task_id": "WO-PY311",
+  "spec_path": "docs/tasks/workout-python311.md",
+  "base_sha": "8969a762c2943b7632e2b62e8281210b6daf06e0",
+  "requirements": [
+    {
+      "id": "AC-1",
+      "description": "의존성 네 파일에서 orjson 제외"
+    },
+    {
+      "id": "AC-2",
+      "description": "최소 Python 버전 3.11 검증"
+    }
+  ],
+  "categories": {
+    "normal": {
+      "applicability": "applicable",
+      "reason": "직접·전이 의존성"
+    },
+    "boundary": {
+      "applicability": "applicable",
+      "reason": "Python 하한"
+    },
+    "data_quality": {
+      "applicability": "applicable",
+      "reason": "잠금 선언 검사"
+    },
+    "invalid_input": {
+      "applicability": "applicable",
+      "reason": "금지 패키지 재유입"
+    },
+    "authorization": {
+      "applicability": "not_applicable",
+      "reason": "권한 변경 없음"
+    },
+    "state_transition": {
+      "applicability": "not_applicable",
+      "reason": "상태 전이 변경 없음"
+    },
+    "idempotency": {
+      "applicability": "not_applicable",
+      "reason": "저장 경로 불변"
+    },
+    "concurrency": {
+      "applicability": "not_applicable",
+      "reason": "잠금 로직 불변"
+    },
+    "failure_recovery": {
+      "applicability": "not_applicable",
+      "reason": "재시도 변경 없음"
+    },
+    "feature_isolation": {
+      "applicability": "not_applicable",
+      "reason": "기능 플래그 불변"
+    },
+    "regression": {
+      "applicability": "applicable",
+      "reason": "기존 취약 의존성 재유입 방지"
+    },
+    "external_services": {
+      "applicability": "not_applicable",
+      "reason": "외부 서비스 호출 계약 불변"
+    }
+  },
+  "test_cases": [
+    {
+      "id": "TC-1",
+      "requirements": [
+        "AC-1"
+      ],
+      "categories": [
+        "normal",
+        "data_quality",
+        "invalid_input",
+        "regression"
+      ],
+      "type": "unit",
+      "precondition": "저장소 스냅샷",
+      "input": "운영·테스트의 입력과 잠금",
+      "action": "의존성 네 파일에서 orjson 제외",
+      "expected": "모든 패키지 이름에서 orjson이 없어야 한다.",
+      "side_effects": "파일 읽기 전용",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-2",
+      "requirements": [
+        "AC-2"
+      ],
+      "categories": [
+        "boundary"
+      ],
+      "type": "unit",
+      "precondition": "저장소 스냅샷",
+      "input": "두 잠금과 보안 워크플로",
+      "action": "최소 Python 버전 3.11 검증",
+      "expected": "3.10 전용 분기가 없고 최소 버전 검사가 3.11에서 실행된다.",
+      "side_effects": "파일 읽기 전용",
+      "required": true,
+      "red_expectation": "new_behavior"
+    }
+  ],
+  "regression_suites": [
+    "workout",
+    "security"
+  ]
+}
