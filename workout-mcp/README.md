@@ -17,7 +17,7 @@ ChatGPT와 웹에서 루틴별 운동 기록을 입력하고 이전 기록을 �
 | 말로 루틴 변경 | 작은 수정부터 전체 교체까지 조회 → 미리보기 → 적용을 거친다. 이전 버전으로 되돌릴 수 있고 기록 연결이 끊기는 종목명을 경고한다. |
 | Drive 기록 이관 | 예전 엑셀 기록을 계정별 확정 기록으로 옮긴다. |
 
-기술 스택은 Python 3.10+, FastAPI, MCP Python SDK, Clerk, Vercel, Neon PostgreSQL이다. ChatGPT 위젯과 웹앱은 HTML·CSS·JavaScript 화면을 공유한다. [해시 고정 의존성](requirements.txt)
+기술 스택은 Python 3.11+, FastAPI, MCP Python SDK, Clerk, Vercel, Neon PostgreSQL이다. ChatGPT 위젯과 웹앱은 HTML·CSS·JavaScript 화면을 공유한다. [해시 고정 의존성](requirements.txt)
 
 <a name="아키텍처"></a>
 
@@ -114,7 +114,17 @@ workout-mcp/
 
 ## 최초 설치
 
-로컬 개발에는 Python 3.10+가 필요하다. 인증을 포함한 서비스 실행에는 Vercel의 FastAPI 설정, Neon PostgreSQL, Clerk 발급자와 등록된 HTTPS 리소스 주소를 준비한다. 화면을 개발할 때는 아래 합성 미리보기를 사용할 수 있다.
+로컬 개발에는 Python 3.11+가 필요하다. 3.10 환경에서 이전할 때는 새 가상환경에 해시 잠금을 설치한다. 기존 환경에 덮어 설치하면 제거된 전이 의존성인 orjson이 남을 수 있다. 최소 버전은 3.11에서, 전체 CI 회귀는 3.12에서 검증한다.
+
+잠금 갱신 시 이 디렉터리에서 uv 0.11.21로 다음 명령을 실행하고 두 잠금의 버전과 해시 차이를 확인한다.
+
+```sh
+for name in requirements requirements-test; do
+  uv pip compile --universal --python-version 3.11 --generate-hashes --no-strip-extras --no-annotate "$name.in" -o "$name.txt"
+done
+```
+
+인증을 포함한 서비스 실행에는 Vercel의 FastAPI 설정, Neon PostgreSQL, Clerk 발급자와 등록된 HTTPS 리소스 주소를 준비한다. 화면을 개발할 때는 아래 합성 미리보기를 사용할 수 있다.
 
 ### 개발과 테스트
 

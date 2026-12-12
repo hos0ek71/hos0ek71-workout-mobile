@@ -56,12 +56,18 @@ jobs:
           python -m unittest discover -s security
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.10"
-      - name: Verify the Python 3.10 dependency variants
+          python-version: "3.11"
+      - name: Verify minimum Python 3.11 runtime and dependency closure
         run: |
           set -euo pipefail
           python -m pip install --require-hashes -r workout-mcp/requirements.txt
           python -m pip check
+          python - <<'PYTHON'
+          import sys
+          from importlib.util import find_spec
+          if sys.version_info[:2] != (3, 11) or find_spec("orjson") is not None:
+              raise SystemExit("Expected Python 3.11 without orjson")
+          PYTHON
           python -m pip install pip-audit==2.10.1
           python -m pip_audit --require-hashes --disable-pip -r workout-mcp/requirements.txt
           PYTHONPATH=workout-mcp python -m unittest discover -s workout-mcp/tests -p test_oauth.py

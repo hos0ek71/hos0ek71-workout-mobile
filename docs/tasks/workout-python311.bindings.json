@@ -1,0 +1,19 @@
+{
+  "cases": {
+    "TC-1": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_python_dependencies.py::test_no_orjson_dependency",
+        "assertion": "NO_ORJSON"
+      }
+    ],
+    "TC-2": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_python_dependencies.py::test_python_floor",
+        "assertion": "PYTHON_FLOOR"
+      }
+    ]
+  },
+  "replacements": {}
+}
