@@ -17,9 +17,9 @@
 ## 새 세션에서 작업 시작
 
 1. 현재 요청이 설계, 구현, 독립 리뷰, 계획 조회 중 무엇인지 파악한다. 기본 역할이 불명확하거나 요청이 충돌하면 사용자에게 확인하고 임의로 역할·권한을 확대하지 않는다.
-2. [루트 AGENTS.md](../AGENTS.md)에 따라 [요구사항](REQUIREMENTS.md), [구조](ARCHITECTURE.md), [기술 결정](DECISIONS.md), [리뷰 정책](REVIEW_POLICY.md), 관련 하위 AGENTS.md·SKILL.md 및 작업 명세를 실제 조회한다.
+2. [경량 작업 원장](proposals/development-task-ledger.md)의 Issue에서 다음 행동·현재 후보 PR을 확인한다. [루트 AGENTS.md](../AGENTS.md)에 따라 [요구사항](REQUIREMENTS.md), [구조](ARCHITECTURE.md), [기술 결정](DECISIONS.md), [리뷰 정책](REVIEW_POLICY.md), 관련 하위 AGENTS.md·SKILL.md 및 작업 명세를 실제 조회한다.
 3. 설계는 최신 main의 확인한 SHA와 실제 코드·테스트를 기준으로 한다. 구현은 승인된 작업 기준 SHA와 명세 확정 SHA를 사용한다. 리뷰는 PR의 기준 SHA, 명세 확정 SHA, 검토 HEAD와 증거를 맞추며 기준 이후의 정책 변경을 승인된 작업에 소급 적용하지 않는다. PR이 제안하는 지침 변경은 기존 기준에 따라 별도로 검토한다.
-4. 접근할 수 없는 문서·코드·증거는 명시하고 추정으로 채우지 않는다. 미래 계획의 보관·재개는 [BACKLOG.md](../BACKLOG.md)와 관련 제안서를 조회하되 구현 승인과 구분한다.
+4. 접근할 수 없는 문서·코드·증거는 명시하고 추정으로 채우지 않는다. 미래 계획의 보관·재개는 원장 Issue, [BACKLOG.md](../BACKLOG.md) 인덱스 및 관련 제안서를 조회하되 구현 승인과 구분한다.
 
 ## 인수인계
 
