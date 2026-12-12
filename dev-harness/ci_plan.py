@@ -4,7 +4,8 @@ import json
 import sys
 
 from review_gate import api
-from spec_validator import Missing, ancestor, contract_at, git, manifests, valid_sha
+from spec_validator import (Missing, ancestor, blob, check_manifest, contract_at,
+                            decode, git, manifests, valid_sha)
 from test_gate import diff_paths
 
 
@@ -15,6 +16,25 @@ DEPENDENCY_FILES = {
     "workout-mcp/requirements-test.in",
     "workout-mcp/requirements-test.txt",
 }
+
+
+def design_only(repo, fork, head, changed, contract_docs):
+    """Allow a single schema-checked G1 draft alongside unprotected Markdown."""
+    if contract_docs.intersection(changed):
+        return False
+    other = [path for path in changed if not path.endswith(".md")]
+    if len(other) != 1:
+        return False
+    path = other[0]
+    if not path.startswith("docs/tasks/evidence/") or not path.endswith(".tests.json"):
+        return False
+    draft = decode(blob(repo, head, path))
+    check_manifest(draft)
+    spec = draft["spec_path"]
+    name = spec.removeprefix("docs/tasks/").removesuffix(".md")
+    expected = f"docs/tasks/evidence/{draft['task_id'].lower()}/{name}.tests.json"
+    return (path == expected and draft["base_sha"] == fork and spec not in contract_docs
+            and bool(blob(repo, head, spec).strip()))
 
 
 def history_plan(repo, integration, head):
@@ -29,6 +49,8 @@ def history_plan(repo, integration, head):
             path in DEPENDENCY_FILES or (path.endswith(".md") and path not in contract_docs)
             for path in changed
         ):
+            return {"maintenance": True}
+        if design_only(repo, fork, head, changed, contract_docs):
             return {"maintenance": True}
         raise Missing("feature test contract required for this change")
     if len(added) != 1:
