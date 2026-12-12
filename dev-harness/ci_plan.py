@@ -6,7 +6,6 @@ import sys
 from review_gate import api
 from spec_validator import (Missing, ancestor, blob, check_manifest, contract_at,
                             decode, git, manifests, valid_sha)
-from test_gate import diff_paths
 
 
 DEPENDENCY_FILES = {
@@ -37,14 +36,29 @@ def design_only(repo, fork, head, changed, contract_docs):
             and bool(blob(repo, head, spec).strip()))
 
 
+def maintenance_paths(repo, fork, head):
+    # A deletion has no HEAD blob. Check both modes, including type changes.
+    raw = git(repo, "diff", "--raw", "-z", "--no-renames", "--ignore-submodules=none",
+              fork, head, "--")
+    items = iter(raw.split(b"\0")[:-1])
+    paths = []
+    for header in items:
+        modes = header[1:].split()[:2]
+        if any(mode not in (b"000000", b"100644", b"100755") for mode in modes):
+            raise Missing("nonregular file in maintenance change")
+        paths.append(next(items).decode())
+    return paths
+
+
 def history_plan(repo, integration, head):
     fork = git(repo, "merge-base", integration, head).decode().strip()
     before = set(manifests(repo, fork))
     after = set(manifests(repo, head))
     added = after - before
     if not added:
-        changed = diff_paths(repo, fork, head)
-        contract_docs = {path.removesuffix(".tests.json") + ".md" for path in before}
+        changed = maintenance_paths(repo, fork, head)
+        protected = before | set(manifests(repo, integration))
+        contract_docs = {path.removesuffix(".tests.json") + ".md" for path in protected}
         if changed and all(
             path in DEPENDENCY_FILES or (path.endswith(".md") and path not in contract_docs)
             for path in changed
