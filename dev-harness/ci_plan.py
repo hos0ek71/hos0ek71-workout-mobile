@@ -4,8 +4,8 @@ import json
 import sys
 
 from review_gate import api
-from spec_validator import Missing, ancestor, contract_at, git, manifests, valid_sha
-from test_gate import diff_paths
+from spec_validator import (Missing, ancestor, blob, check_manifest, contract_at,
+                            decode, git, manifests, valid_sha)
 
 
 DEPENDENCY_FILES = {
@@ -17,18 +17,54 @@ DEPENDENCY_FILES = {
 }
 
 
+def design_only(repo, fork, head, changed, contract_docs):
+    """Allow a single schema-checked G1 draft alongside unprotected Markdown."""
+    if contract_docs.intersection(changed):
+        return False
+    other = [path for path in changed if not path.endswith(".md")]
+    if len(other) != 1:
+        return False
+    path = other[0]
+    if not path.startswith("docs/tasks/evidence/") or not path.endswith(".tests.json"):
+        return False
+    draft = decode(blob(repo, head, path))
+    check_manifest(draft)
+    spec = draft["spec_path"]
+    name = spec.removeprefix("docs/tasks/").removesuffix(".md")
+    expected = f"docs/tasks/evidence/{draft['task_id'].lower()}/{name}.tests.json"
+    return (path == expected and draft["base_sha"] == fork and spec not in contract_docs
+            and bool(blob(repo, head, spec).strip()))
+
+
+def maintenance_paths(repo, fork, head):
+    # A deletion has no HEAD blob. Check both modes, including type changes.
+    raw = git(repo, "diff", "--raw", "-z", "--no-renames", "--ignore-submodules=none",
+              fork, head, "--")
+    items = iter(raw.split(b"\0")[:-1])
+    paths = []
+    for header in items:
+        modes = header[1:].split()[:2]
+        if any(mode not in (b"000000", b"100644", b"100755") for mode in modes):
+            raise Missing("nonregular file in maintenance change")
+        paths.append(next(items).decode())
+    return paths
+
+
 def history_plan(repo, integration, head):
     fork = git(repo, "merge-base", integration, head).decode().strip()
     before = set(manifests(repo, fork))
     after = set(manifests(repo, head))
     added = after - before
     if not added:
-        changed = diff_paths(repo, fork, head)
-        contract_docs = {path.removesuffix(".tests.json") + ".md" for path in before}
+        changed = maintenance_paths(repo, fork, head)
+        protected = before | set(manifests(repo, integration))
+        contract_docs = {path.removesuffix(".tests.json") + ".md" for path in protected}
         if changed and all(
             path in DEPENDENCY_FILES or (path.endswith(".md") and path not in contract_docs)
             for path in changed
         ):
+            return {"maintenance": True}
+        if design_only(repo, fork, head, changed, contract_docs):
             return {"maintenance": True}
         raise Missing("feature test contract required for this change")
     if len(added) != 1:

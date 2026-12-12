@@ -1,0 +1,106 @@
+{
+  "schema_version": 1,
+  "task_id": "DB30-09",
+  "spec_path": "docs/tasks/g1-draft.md",
+  "base_sha": "abc0d69968a7c73c9911c9dc3fcfd4423a36ef9c",
+  "requirements": [
+    {
+      "id": "AC-1",
+      "description": "G1 설계만 허용하고 기존 관문 보존"
+    }
+  ],
+  "categories": {
+    "normal": {
+      "applicability": "applicable",
+      "reason": "Git 변경 분류와 승인 계약 보호"
+    },
+    "boundary": {
+      "applicability": "applicable",
+      "reason": "Git 변경 분류와 승인 계약 보호"
+    },
+    "data_quality": {
+      "applicability": "applicable",
+      "reason": "Git 변경 분류와 승인 계약 보호"
+    },
+    "invalid_input": {
+      "applicability": "applicable",
+      "reason": "Git 변경 분류와 승인 계약 보호"
+    },
+    "authorization": {
+      "applicability": "applicable",
+      "reason": "Git 변경 분류와 승인 계약 보호"
+    },
+    "state_transition": {
+      "applicability": "not_applicable",
+      "reason": "고정 Git 객체만 읽으며 상태 변경이나 외부 호출 없음"
+    },
+    "idempotency": {
+      "applicability": "not_applicable",
+      "reason": "고정 Git 객체만 읽으며 상태 변경이나 외부 호출 없음"
+    },
+    "concurrency": {
+      "applicability": "not_applicable",
+      "reason": "고정 Git 객체만 읽으며 상태 변경이나 외부 호출 없음"
+    },
+    "failure_recovery": {
+      "applicability": "not_applicable",
+      "reason": "고정 Git 객체만 읽으며 상태 변경이나 외부 호출 없음"
+    },
+    "feature_isolation": {
+      "applicability": "applicable",
+      "reason": "Git 변경 분류와 승인 계약 보호"
+    },
+    "regression": {
+      "applicability": "applicable",
+      "reason": "Git 변경 분류와 승인 계약 보호"
+    },
+    "external_services": {
+      "applicability": "not_applicable",
+      "reason": "고정 Git 객체만 읽으며 상태 변경이나 외부 호출 없음"
+    }
+  },
+  "test_cases": [
+    {
+      "id": "TC-1",
+      "requirements": [
+        "AC-1"
+      ],
+      "categories": [
+        "normal",
+        "boundary"
+      ],
+      "type": "integration",
+      "precondition": "실제 합성 Git 이력",
+      "input": "대응 명세와 정상 초안 1개",
+      "action": "history_plan 실행",
+      "expected": "maintenance true",
+      "side_effects": "초안 실행 0",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-2",
+      "requirements": [
+        "AC-1"
+      ],
+      "categories": [
+        "invalid_input",
+        "data_quality",
+        "regression",
+        "feature_isolation",
+        "authorization"
+      ],
+      "type": "integration",
+      "precondition": "실제 합성 Git 이력",
+      "input": "제품 혼합·복수·손상·불일치·링크·활성 명세",
+      "action": "history_plan 실행",
+      "expected": "maintenance 거부",
+      "side_effects": "초안 실행 0",
+      "required": true,
+      "red_expectation": "baseline_protection"
+    }
+  ],
+  "regression_suites": [
+    "harness_self"
+  ]
+}
