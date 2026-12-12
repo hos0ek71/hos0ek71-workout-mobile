@@ -44,7 +44,7 @@ class _SessionScreenState extends State<SessionScreen> {
   List<Json> open = [], exercises = [], targets = [];
   Json? session, preview, retry;
   int version = 0, index = 0;
-  bool busy = false;
+  bool busy = false, startAttempted = false, closeAttempted = false;
   String message = '',
       unit = '',
       equipment = '',
@@ -97,6 +97,7 @@ class _SessionScreenState extends State<SessionScreen> {
     preview = null;
     retry = null;
     startKey = _key();
+    startAttempted = false;
   }
 
   void reset() {
@@ -128,6 +129,7 @@ class _SessionScreenState extends State<SessionScreen> {
             }))['targets'],
           )
         : [];
+    closeAttempted = false;
     index = 0;
     equipment = '';
     reset();
@@ -135,7 +137,10 @@ class _SessionScreenState extends State<SessionScreen> {
   }
 
   Future<void> start(bool past) async {
+    final delayed = startAttempted;
+    startAttempted = true;
     final s = await api('start', {
+      if (!past) 'delayed': delayed,
       'routine': routine,
       'start_key': startKey,
       if (past) 'mode': 'retrospective',
@@ -208,7 +213,9 @@ class _SessionScreenState extends State<SessionScreen> {
       ) ??
       false;
   Future<void> close(String action) async {
-    await api(action, refs);
+    final delayed = closeAttempted;
+    closeAttempted = true;
+    await api(action, {...refs, 'delayed': delayed});
     if (mounted) Navigator.pop(context);
   }
 

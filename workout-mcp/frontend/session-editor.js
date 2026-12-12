@@ -38,7 +38,8 @@ async function openSessionEditor(routine) {
     version=list.version;
     available=list.sessions.filter(x=>x.routine===routine.id);
     const startKey=uid(),pastKey=uid();
-    body.replaceChildren(button('운동 시작',async()=>enter(await api('start',{routine:routine.id,start_key:startKey})),'primary wide'),
+    let attempted=false;
+    body.replaceChildren(button('운동 시작',async()=>{const delayed=attempted;attempted=true;await enter(await api('start',{routine:routine.id,start_key:startKey,delayed}))},'primary wide'),
       make('p','운동일과 시작 시각은 자동으로 기록됩니다.','muted'));
     for(const row of available){
       body.append(button('이어하기 · '+(row.day||'날짜 미정')+' · '+local(row.started_at)+' · 초안 '+row.items.length+'개',()=>enter(row),'wide'));
@@ -97,8 +98,9 @@ async function openSessionEditor(routine) {
     if(!recover)editor(index,live);
     if(!s.items.length){
       const close=s.revision>0;
+      let attempted=false;
       body.append(button('운동 끝내기',async()=>{
-        await api('close',ids());home('운동을 마쳤습니다.');
+        const delayed=attempted;attempted=true;await api('close',{...ids(),delayed});home('운동을 마쳤습니다.');
       },'wide'));
       if(!close||!live)body.append(button('빈 운동 취소',async()=>{await api('cancel',ids());home()}));
     }
@@ -155,4 +157,5 @@ async function openSessionEditor(routine) {
     body.append(card);
   }
   await run(menu);
+  if(!body.childElementCount)body.append(button('루틴 선택',()=>home()));
 }

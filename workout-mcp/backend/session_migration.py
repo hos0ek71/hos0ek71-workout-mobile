@@ -107,7 +107,9 @@ def pending(c, owner=None, size=None):
         where (%s::text is null or r.owner=%s) and not exists
         (select 1 from workout_private_sessions s where s.owner=r.owner and s.workout_date=r.workout_date and
          ((r.slot_id is null and s.ordinary_exercise=r.exercise) or (s.native_slot=r.slot_id and s.native_option=r.equipment_id)))
-        order by r.owner,r.workout_date,r.exercise,r.slot_id,r.equipment_id limit %s""").format(sql.SQL(SOURCES)),
+        order by r.owner,r.workout_date,r.exercise,r.slot_id,r.equipment_id limit %s""").format(
+            sql.SQL(SOURCES)
+        ),
         (owner, owner, size),
     ).fetchall()
 
@@ -119,7 +121,8 @@ def project(c, rows):
             rec.get('name') == name
             and (
                 slot is None
-                or (rec.get('slot_id',slot), rec.get('equipment_id',option)) == (slot, option)
+                or (rec.get('slot_id', slot), rec.get('equipment_id', option))
+                == (slot, option)
             )
         )
         c.execute(

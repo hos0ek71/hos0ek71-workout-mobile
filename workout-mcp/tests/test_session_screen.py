@@ -1,4 +1,5 @@
 """Exercise the normal browser module against a disposable database, without Clerk."""
+
 from fastapi.testclient import TestClient
 from playwright.sync_api import sync_playwright
 from test_workout_sessions import db, setup, make_app, ORIGIN
@@ -6,35 +7,51 @@ from test_workout_sessions import db, setup, make_app, ORIGIN
 
 def test_session_screen(db):
     setup(db)
-    events=[]
-    with TestClient(make_app(db.store.dsn),base_url=ORIGIN) as client, sync_playwright() as pw:
-        browser=pw.chromium.launch()
-        page=browser.new_page(viewport={'width':390,'height':820})
+    events = []
+    with (
+        TestClient(make_app(db.store.dsn), base_url=ORIGIN) as client,
+        sync_playwright() as pw,
+    ):
+        browser = pw.chromium.launch()
+        page = browser.new_page(viewport={'width': 390, 'height': 820})
         page.set_default_timeout(4000)
+
         def route(r):
             if r.request.url.endswith('/app'):
-                html=client.get('/app').text
-                shell='<script>window.workoutWeb={ready:Promise.resolve(),sessionEpoch:()=>1,token:async()=>"web-a",endpoint:"/api/tool",setSessionVisibilityListener:()=>{}}</script>'
-                html=html[:html.index('<script')]+shell+html[html.index('</head>'):]
-                r.fulfill(content_type='text/html',body=html)
+                html = client.get('/app').text
+                shell = '<script>window.workoutWeb={ready:Promise.resolve(),sessionEpoch:()=>1,token:async()=>"web-a",endpoint:"/api/tool",setSessionVisibilityListener:()=>{}}</script>'
+                html = (
+                    html[: html.index('<script')]
+                    + shell
+                    + html[html.index('</head>') :]
+                )
+                r.fulfill(content_type='text/html', body=html)
             elif r.request.url.endswith('/api/tool'):
-                request=r.request.post_data_json
-                if request['name']=='workout_session': events.append(request['arguments'])
-                response=client.post('/api/tool',json=request,headers={'Authorization':'Bearer web-a'})
-                r.fulfill(status=response.status_code,json=response.json())
-            else:r.abort()
-        page.route('**/*',route)
-        page.goto(ORIGIN+'/app')
-        page.get_by_text('어깨 · PUSH B',exact=False).first.click()
-        page.get_by_text('운동 시작',exact=True).click()
-        page.get_by_label('중량 1',exact=True).fill('40')
-        page.get_by_label('반복 1',exact=True).fill('10')
-        page.get_by_text('종목 완료',exact=True).click()
-        page.get_by_role('button',name='저장 미리보기',exact=True).click()
-        page.get_by_text('확정 저장',exact=True).click()
-        page.get_by_text('운동 끝내기',exact=True).click()
-        page.get_by_text('운동을 마쳤습니다.',exact=True).wait_for()
-        assert not any('performed_at' in e for e in events)
-        assert [e['action'] for e in events if e['action'] in ('start','complete','commit','close')]==['start','complete','commit','close']
-        browser.close()
+                request = r.request.post_data_json
+                if request['name'] == 'workout_session':
+                    events.append(request['arguments'])
+                response = client.post(
+                    '/api/tool', json=request, headers={'Authorization': 'Bearer web-a'}
+                )
+                r.fulfill(status=response.status_code, json=response.json())
+            else:
+                r.abort()
 
+        page.route('**/*', route)
+        page.goto(ORIGIN + '/app')
+        page.get_by_text('어깨 · PUSH B', exact=False).first.click()
+        page.get_by_text('운동 시작', exact=True).click()
+        page.get_by_label('중량 1', exact=True).fill('40')
+        page.get_by_label('반복 1', exact=True).fill('10')
+        page.get_by_text('종목 완료', exact=True).click()
+        page.get_by_role('button', name='저장 미리보기', exact=True).click()
+        page.get_by_text('확정 저장', exact=True).click()
+        page.get_by_text('운동 끝내기', exact=True).click()
+        page.get_by_text('운동을 마쳤습니다.', exact=True).wait_for()
+        assert not any('performed_at' in e for e in events)
+        assert [
+            e['action']
+            for e in events
+            if e['action'] in ('start', 'complete', 'commit', 'close')
+        ] == ['start', 'complete', 'commit', 'close']
+        browser.close()

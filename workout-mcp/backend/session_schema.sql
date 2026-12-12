@@ -75,3 +75,28 @@ CREATE VIEW workout_private_history AS
  coalesce(routine_version::text,baseline_ref) AS version
  FROM workout_private_sessions s JOIN workout_private_exercise_records e USING(owner,session_id);
 
+
+-- Check at commit so the two legacy writers can project the entire batch first.
+-- Old deployments cannot commit an invisible row even through an already open connection.
+CREATE FUNCTION workout_private_require_projection() RETURNS trigger LANGUAGE plpgsql SET search_path FROM CURRENT AS $$
+DECLARE phase text;
+BEGIN
+ SELECT mode INTO STRICT phase FROM workout_private_migration_versions WHERE version=1 FOR SHARE;
+ IF phase='legacy' THEN RETURN NULL; END IF;
+ IF phase='paused' OR TG_OP<>'INSERT' THEN RAISE EXCEPTION 'history read only'; END IF;
+ IF TG_TABLE_NAME='workout_private_records' THEN
+   PERFORM 1 FROM workout_private_history WHERE owner=NEW.owner AND workout_date=NEW.workout_date
+    AND source_kind='ordinary' AND exercise=NEW.exercise AND record=NEW.record AND routine=NEW.routine;
+ ELSE
+   PERFORM 1 FROM workout_private_history WHERE owner=NEW.owner AND workout_date=NEW.workout_date
+    AND source_kind='equipment' AND slot_id=NEW.slot_id AND equipment_id=NEW.equipment_id
+    AND record=NEW.record AND routine=NEW.routine;
+ END IF;
+ IF NOT FOUND THEN RAISE EXCEPTION 'missing projection'; END IF;
+ RETURN NULL;
+END $$;
+CREATE CONSTRAINT TRIGGER projected_records AFTER INSERT OR UPDATE OR DELETE ON workout_private_records
+ DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION workout_private_require_projection();
+CREATE CONSTRAINT TRIGGER projected_equipment AFTER INSERT OR UPDATE OR DELETE ON workout_private_equipment_records
+ DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION workout_private_require_projection();
+

@@ -130,8 +130,12 @@ def tracks(exercise, routine_id, rows, today, version, *, include_comparison=Fal
         from .session_history import daily_groups
         native=[r for r in records if 'session_group' in r and all(r['target'][k]==exercise[k] for k in r['target'])]
         excluded[key[0] or None]+=len(records)-len(native)
-        for block in daily_groups(native,exercise):
-            groups.append((key,[entries[0] for n,entries in block],sum(1 for r in native if progress.Session(r['date'],r['record'],exercise['sets'],exercise['reps_min'],exercise['reps_max']).key==progress.Session(block[0][1][0]['date'],block[0][1][0]['record'],exercise['sets'],exercise['reps_min'],exercise['reps_max']).key)))
+        def sample(row):
+            return progress.Session(row['date'], row['record'], exercise['sets'], exercise['reps_min'], exercise['reps_max'])
+        counts = Counter(sample(r).key for r in native)
+        for block in daily_groups(native, exercise):
+            representatives = [entries[0] for _, entries in block]
+            groups.append((key, representatives, counts[sample(representatives[0]).key]))
     for (option, unit_class, version_known), records,observations in groups:
         records.sort(key=lambda r: r['date'])
         current = progress.analyze(exercise['name'], records, exercise['sets'], exercise['reps_min'],
