@@ -32,6 +32,7 @@ erDiagram
     WORKOUT_SESSIONS ||--o{ EXERCISE_RECORDS : contains
     EXERCISE_RECORDS ||--|{ SET_RECORDS : sets
     WORKOUT_SESSIONS ||--o| SESSION_DRAFTS : session_draft
+    OWNER_SCOPE ||..o{ DAILY_TARGETS : freezes
     OWNER_SCOPE ||..o{ DRAFTS : legacy
     WORKOUT_SESSIONS o|..o{ CONFIRMATIONS : previews
     CONFIRMATIONS o|..o{ EXERCISE_RECORDS : committed_batch
@@ -49,8 +50,9 @@ erDiagram
 |---|---|
 | owner text, session_id uuid | 복합 PK. 서버가 ID를 생성한다. 날짜·루틴은 UNIQUE가 아니다. |
 | source_kind, start_key uuid, start_digest | native / ordinary / equipment. native만 시작 요청 키와 정규화한 시작 입력 지문 필수. 부분 UNIQUE(owner,start_key). 클라이언트가 재전송까지 유지하는 키는 인증 수단이 아니다. 같은 키의 다른 입력은 충돌이다. |
-| workout_date date, routine_id text | 필수. 서울 기준 사용자 확인 운동일. 자정 통과 시 자동 분할하지 않는다. 이관 행은 원래 일자와 루틴 문자열을 유지한다. |
-| started_at, ended_at, closed_at timestamptz | 실제 시작·종료 각각 NULL 가능. 둘 다 알면 종료 ≥ 시작. 닫기 처리 시각 closed_at은 서버 감사용이다. 실제 시각을 저장 시각으로 채우지 않는다. |
+| workout_date date, routine_id text | 루틴 필수. 운동일은 확정 수행 없는 retrospective 초안과 그 취소본만 NULL 허용. 실시간 시작 시 서버가 started_at을 Asia/Seoul로 변환해 자동 생성한다. 일괄 입력은 확인된 원 운동일을 사용한다. 자정 통과 시 자동 분할하지 않는다. 이관 행은 원래 일자와 루틴 문자열을 유지한다. |
+| capture_mode | live(기본) / retrospective(과거 기록 전용) / legacy. 직접 지정은 retrospective에서만, 자동 완료는 live에서만 허용한다. 시작 지문에 방식과 사후 지정 운동일을 포함한다. 사후·이관은 실제 시작·종료 NULL. |
+| started_at, ended_at, closed_at timestamptz | 실시간 시작·종료 동작에서 자동 기록한다. 과거 일괄 입력·이관 등 실제 시점 미상은 각각 NULL. 둘 다 알면 종료 ≥ 시작. 닫기 처리 시각 closed_at은 서버 감사용이다. 실제 시각을 저장 시각으로 채우지 않는다. |
 | status, revision bigint | native는 open → closed 또는 빈 세션만 cancelled. revision ≥ 0, 상태·시각 변경과 새 확정 묶음마다 한 번 증가. closed·cancelled는 쓰기 금지. 이관 행은 legacy_unknown 고정이며 실제 세션 수에서 제외한다. |
 | routine_version bigint, baseline_ref text | 양수는 (owner,routine_version) → routines(owner,version) FK, 삭제 제한. v0은 FK 열 NULL과 불변 기본 구성본 참조(파일 SHA와 보관본)로만 표시. 신규는 둘 중 정확히 하나, 과거 불명은 둘 다 NULL. routine_id가 해당 구성에 있는지 서버가 검증한다. |
 | ordinary_exercise / native_slot, native_option text | ordinary는 앞 열만, equipment는 뒤 두 열만, native는 모두 NULL인 CHECK. 원본 키별 부분 UNIQUE(owner,workout_date,ordinary_exercise) 및 UNIQUE(owner,workout_date,native_slot,native_option). 동일 열 집합을 각각 기존 두 PK에 복합 FK로 연결한다. NULL 허용 MATCH SIMPLE, 삭제 전파 금지. |
@@ -64,9 +66,10 @@ erDiagram
 | owner text, record_id uuid, session_id uuid | PK(owner,record_id), FK(owner,session_id) → workout_sessions. native의 record_id는 초안에서 서버가 발급한 수행 ID다. 세션 이동 금지. 같은 종목의 별도 수행은 새 ID다. |
 | exercise_id text NULL, exercise_name text NOT NULL | 확인된 안정 ID만 사용한다. 현재 명칭·별칭·legacy_name은 매핑 근거이며 미해결 시 ID는 NULL이다. 표시명 원문과 당시 분류 버전은 별도 보존한다. 이름에 UNIQUE 금지. |
 | slot_id, equipment_id, equipment_label text NULL | 당시 루틴 위치와 선택지를 구분한다. 신규 기구 선택 시 슬롯 필수, 당시 버전의 허용 목록과 대조. 브랜드·기구 유형은 키가 아니다. 과거 미지정/제거된 선택지도 유지한다. |
-| performed_at timestamptz NULL | 사용자가 확인한 개별 수행 시점. 이관 시 NULL. 시작·종료가 있으면 그 구간 안이어야 한다. 실제 순번과 시각이 역전되면 해당 쓰기나 종료를 거절한다. 승인 후 불변. |
+| performed_at timestamptz NULL | 실시간 종목 완료 또는 직접 지정한 실제 시점. 직접 지정은 해당 서울 운동일 안의 유효한 시각만 허용한다. 시각 미지정 사후 입력·이관은 NULL. 시작·종료가 있으면 그 구간 안이어야 한다. 실제 순번과 시각이 역전되면 해당 쓰기나 종료를 거절한다. 승인 후 불변. |
+| entered_at timestamptz NULL, time_source | 최초 입력 이벤트와 수행 근거(live_completion / user_specified / unknown)를 구분한다. 이관 입력 시각 미상은 NULL. 앞 두 출처는 performed_at 필수, unknown이면 NULL. |
 | actual_order integer NULL, planned_order integer NULL | 실제 순서는 사용자가 확인한 양의 순번만 저장한다. 실제값이 있을 때만 UNIQUE(owner,session_id,actual_order). 계획은 버전 스냅샷 기준이다. 승인 순서와 화면 배열로 실제 순번을 추측하지 않는다. |
-| batch_id uuid, committed_at timestamptz, payload_digest | 신규 승인마다 서버가 batch_id를 정해 결과와 수행에 함께 기록한다. 여러 종목이 같은 묶음일 수 있다. 토큰 원문은 수행에 두지 않는다. 원본 기구의 confirmed_at은 보존하고 일반 과거 행의 미상은 NULL이다. |
+| batch_id uuid, committed_at timestamptz, payload_digest | 신규 승인 성공 시 서버가 확정 저장 시각과 batch_id를 정해 결과와 수행에 함께 기록한다. 여러 종목이 같은 묶음일 수 있다. 토큰 원문은 수행에 두지 않는다. 원본 기구의 confirmed_at은 보존하고 일반 과거 행의 미상은 NULL이다. |
 | origin, memo, bodyweight, raw_ref | drive-import 등 원출처 및 메모, 맨몸 true/false/미상 보존. 기존 JSONB·표시 문자열·원본 셀은 부모의 원본 FK로 읽어 복제 최소화. 새 기록은 메모와 표시에 필요한 원값을 보존한다. 삭제 전 원본 의존 속성을 별도 무손실 이관한다. |
 
 ### 3. set_records · 종목 안에서 순번으로 식별
@@ -74,6 +77,7 @@ erDiagram
 | 필드 | 값과 제약 |
 |---|---|
 | owner, record_id, set_no | 복합 PK. 앞 두 열은 부모를 참조한다. set_no는 1부터 누락 없이 원래 배열 순서를 따른다. 세트별 편집 중인 초안 ID와 구분한다. |
+| entered_at, completed_at timestamptz NULL | 세트의 최초 입력과 실시간 세트 완료를 따로 기록한다. 일괄 입력·이관 시 실제 완료는 NULL. 종목 완료만 있으면 세트 완료를 역산하지 않는다. |
 | unit_state | kg / lb / unspecified 필수. 원 단위를 각 세트에 전달하고 미기재를 kg으로 바꾸지 않는다. v1 호환 입력은 한 수행 안에서 같은 단위만 허용한다. |
 | reps | 원본 반복수 정수. 배열 순서·길이를 기준으로 행을 생성한다. |
 | load | 원래 단위의 음이 아닌 numeric 또는 NULL. 0, 수치 미기록, 맨몸을 구분하고 원문 표시는 원본에서 유지한다. |
@@ -82,6 +86,17 @@ erDiagram
 예를 들어 원문 `weights=["35","30","30"]`, `reps=[10,9,8]`, unit=kg이면 순서대로 (1,35,10), (2,30,9), (3,30,8)이다. 과거 단일 `weight="35"`와 반복 세 개라면 35를 세 번 대응시킨다. weights가 존재하지만 길이가 달라 해석이 불가능한 행은 세트를 잘라내지 않고 대조 오류로 남긴다. 원본의 미기재 단위는 변환하지 않는다. [진행 분석](../../../../workout-mcp/backend/progress.py)과 [점검 비교군](../../../../workout-mcp/backend/routine_review_metrics.py)의 기존 처리 결과를 각 경로별로 검사한다.
 
 세트의 식별자는 (owner,record_id,set_no)로 충분하다. FK 삭제 제한, set_no ≥ 1, reps 필수, load는 유한값만 허용한다. 신규 입력의 범위는 기존 검증기를 따른다. 과거 범위 밖 값은 삭제하지 않고 변환 문제 여부를 분리한다. 수행 1건의 세트 1개 이상·연속성, 기대 개수는 확정 트랜잭션 내 검증한다. 부분 실패 시 빈 수행이 남지 않는다.
+
+### 자동 시각과 분석 경계 · DB30-03/04
+
+- 모든 시점은 UTC로 저장·교환하고 화면만 Asia/Seoul로 변환한다. workout_date는 날짜형으로 고정한다. 승인·종료 처리 시각을 누락된 실제 시각에 복사하지 않는다. 이관 작업 시각은 관리 이력에만 남긴다.
+- 서버는 시작 키, 초안 내 대상별 완료 이벤트 키, 승인 토큰, 종료 결과로 최초 성공을 식별한다. 자동 시각은 서버가 부여하며 재시도 입력 지문에서 새로 생성하지 않는다. 동일 이벤트 재전송은 소유권과 내용 확인 후 최초 시각을 보존한다. 다른 입력은 충돌이다. 값 편집·자동 저장·앱 복귀로 완료 시각을 덮어쓰지 않는다. 완료 시각과 출처를 임의의 클라이언트 필드로 바꾸지 못하도록 서버 초안과 대조한다.
+- 날짜 없는 사후 초안은 초안 목록에서만 복원한다. 오늘 날짜를 채우거나 목표·이력·분석·토큰을 생성하지 않는다. 최초 승인 전 날짜 지정·수정은 owner 잠금과 세션·초안 revision CAS로 양쪽 revision을 올리고 미리보기를 무효화한다. 기존 직접 지정 시각은 새 날짜에 자동 이식하지 않고 재확인한다. 시작 지문은 최초 요청 그대로 유지한다. 미리보기 토큰에 운동일과 모드를 고정하고 승인 시 재검사한다. 첫 확정 후 날짜는 불변이다.
+- 실시간 완료 동작에서만 live_completion을 부여한다. 지연·오프라인 복구로 즉시성을 확인할 수 없고 최초 성공도 없으면 unknown이다. 사후 입력은 미리보기부터 실제 운동일 필수, 종목 시각은 선택이다. 사용자가 서울 현지 시각을 지정한 경우에만 user_specified로 UTC 변환한다. 날짜만 알면 자정으로 채우지 않는다. 명시적 수정은 승인 전 초안 CAS와 새 미리보기가 필요하다. 이관 원본을 정정하지 않는다.
+- 실제로 확인한 시각끼리만 시작 ≤ 세트 완료 ≤ 해당 종목 완료 ≤ 종료를 검사한다. 일부만 있으면 존재하는 경계만 적용한다. 저장·표시 순서로 빈칸을 채우지 않는다. 종목 완료 이벤트가 없으면 마지막 입력이나 세트 시각으로 종목 완료를 추측하지 않는다.
+- native 승인 후 같은 비교군·서울 운동일별로 한 수행의 앞 K세트 총반복 최대를 구한다. 세션별 최고도 별도로 반환한다. 열린 세션도 포함하며 종료는 표본을 추가하지 않는다. 일별 추세, 실제 최신, 모든 수행의 운동량을 별도로 조회한다. 당일 목표는 그 운동일 전의 이력을 사용한다.
+
+신규 오늘 목표 스냅샷은 서버 전용 workout_private_daily_targets에 (owner, workout_date, version_key, target_key) PK로 저장하는 설계다. version_key는 양수 루틴 버전 또는 v0 불변 구성본 참조를 태그로 구분한 NOT NULL 키다. target_key는 루틴 ID와 종목/슬롯·기구와 미지정 상태를 충돌 없이 구분하는 정규 키다. 세션 ID·시도 중량은 넣지 않는다. 같은 계정의 첫 목표 요청에서 이전 운동일 이력으로 산출한 목표 또는 근거 부족 상태와 기준 시각을 한 번만 저장하고 경합 시 승자 값을 반환한다. 기존 v1 및 이력 조회에는 쓰기가 없다. 목표 생성도 허용된 서버 함수와 계정 잠금·버전 검사를 거친다. 확정 수행 수·운동량에는 포함하지 않는다.
 
 ### 세션이 추가돼도 살아야 하는 참조
 
@@ -97,22 +112,22 @@ erDiagram
 | workout_private_session_drafts | 제약과 동작 |
 |---|---|
 | owner text, session_id uuid | 복합 PK이자 workout_sessions의 두 열을 참조하는 FK, 삭제 제한. 인증 owner의 native open만 편집. 세션 API에서만 접근하며 기존 ID fallback 없음 |
-| revision bigint, data jsonb | 시작 시 빈 객체와 0. owner 잠금과 revision CAS로 변경당 +1. 수행별 임시 키→서버 ID, 기구별 값·미배정·메모·세트 ID·실제 시각과 순번 포함 |
+| revision bigint, data jsonb | 시작 시 빈 객체와 0. owner 잠금과 revision CAS로 변경당 +1. 수행별 임시 키→서버 ID, 기구별 값·미배정·메모·세트 ID·입력/완료 이벤트 키와 시각·출처·실제 순번 포함 |
 | 재시도 정보 | 마지막 편집의 기준 revision·정규화 지문·발급 ID를 함께 저장. 직후 동일 재전송만 같은 결과. 확정·이동 후 낡은 편집은 거절. 사용한 키와 확정 ID를 재발급하지 않는다 |
 
-- 기존 confirmations PK와 만료 유지. 신규 payload에 형식·목적·세션과 두 revision·루틴 참조·선택 ID와 값(시각·순번 포함)·batch_id·epoch를 고정한다. 결과에 저장 ID와 두 revision을 담는다. 성공 시 선택분만 제거하고 닫힌 초안은 읽기 전용이다. 완료 토큰은 소유권·목적 확인 후 원 결과만 돌려준다.
-- **DB-03** 버전 변경 시 사용자 확인 후 같은 owner 잠금에서 양쪽 open 상태·revision·새 버전·종목/기구 매핑을 검사한다. 대상 세션은 명시적으로 선택하거나 start_key로 생성한다. 이동 요청 키와 입력 지문·결과를 원 초안에 보존한다. 대상에 새 수행 ID로 값 복사, 원본 선택분 제거, 양쪽 초안 revision 증가와 영수증 기록을 한 트랜잭션으로 처리한다. 동일 요청은 완료 결과 우선, 다른 입력은 충돌. 동의 없음·제거 기구·충돌·실패 시 양쪽 불변. 잔여 입력이 없을 때만 원 세션을 종료하거나 빈 세션을 취소한다.
+- 기존 confirmations PK와 만료 유지. 신규 payload에 형식·목적·세션과 두 revision·루틴 참조·선택 ID와 값(입력·세트 및 종목 완료 시각·근거·순번 포함)·batch_id·epoch를 고정한다. 결과에 저장 ID와 두 revision을 담는다. 성공 시 선택분만 제거하고 닫힌 초안은 읽기 전용이다. 완료 토큰은 소유권·목적 확인 후 원 결과만 돌려준다.
+- **DB-03** 버전 변경 시 사용자 확인 후 같은 owner 잠금에서 양쪽 open 상태·revision·새 버전·종목/기구 매핑을 검사한다. 대상 세션은 명시적으로 선택하거나 start_key로 생성한다. 이동 요청 키와 입력 지문·결과를 원 초안에 보존한다. 같은 운동일·기록 방식이며 실제 시간 경계가 맞는 대상에만 새 수행 ID로 원래 시각·출처와 값 복사, 원본 선택분 제거, 양쪽 초안 revision 증가와 영수증 기록을 한 트랜잭션으로 처리한다. 동일 요청은 완료 결과 우선, 다른 입력은 충돌. 동의 없음·제거 기구·충돌·실패 시 양쪽 불변. 잔여 입력이 없을 때만 원 세션을 종료하거나 빈 세션을 취소한다.
 - 기존 루틴 제안 토큰은 여전히 기록 확정과 분리한다. 신규 세션 변경으로 과거 점검 지문이 달라지면 새 미리보기는 stale 검증, 이미 발급된 동일 요청은 원래 TTL·취소·적용 계약을 따른다.
 - 관리 전용 migration_versions(version PK,checksum,applied_at), migration_progress(owner,source_kind PK 조합,버전,커서,상태,대조 건수) 및 계정별 단일 쓰기 모드(owner PK,mode,epoch)를 제안한다. 모드 갱신과 쓰기는 같은 owner 잠금 아래 수행한다. 관리 로그는 오류 종류·합계만 남긴다.
 
 ### DB30-06 · PostgreSQL 쓰기 경계
 
-공통 DB 전체에서 구 쓰기 권한을 먼저 끊고, 이후 계정별 전환을 진행한다. 아직 전환하지 않은 계정도 새 서버의 호환 API로 쓴다. 기존 앱은 mode를 무시할 수 있고 단순 CHECK는 다른 테이블과 토큰의 동시 반영을 보장하지 않는다. 트리거 방식은 모든 관련 테이블과 관리 경로에서 예외를 유지해야 한다. 역할 분리와 전용 저장 함수로 쓰기 지점을 제한하는 안을 권장한다. 아래는 합성 환경의 목표 권한이며 실제 권한은 미확인이다.
+공통 DB 전체에서 구 쓰기 권한을 먼저 끊고, 이후 계정별 전환을 진행한다. 아직 전환하지 않은 계정도 새 서버의 호환 API로 쓴다. 기존 앱은 mode를 무시할 수 있고 단순 CHECK는 다른 테이블과 토큰의 동시 반영을 보장하지 않는다. 트리거 방식은 모든 관련 테이블과 관리 경로에서 예외를 유지해야 한다. 역할 분리와 전용 저장 함수로 쓰기 지점을 제한한다. 검증 대상은 일회용 PostgreSQL뿐이다. 아래는 합성 환경의 목표 권한이며 실제 권한은 미확인이다.
 
 | 주체 | 전환 준비 중 | 차단 이후 |
 |---|---|---|
 | 구 웹·MCP·재배포·배치·Drive 및 연결 풀 | 기존 원본 직접 DML, 초기화 DDL·소유권·상속·PUBLIC·기본 권한·기존 함수 실행권까지 조사 | 기존 로그인과 풀을 격리하고 직접 DML·DDL·함수 실행·역할 전환 권한 없음 |
-| 신규 웹·MCP·점검·정리 작업 | 별도 로그인·풀, 호환 쓰기 | 허용된 저장 함수만 EXECUTE. 원본 두 종류·양쪽 초안·토큰·루틴·제안·점검·세션·수행·세트·모드 직접 변경 불가 |
+| 신규 웹·MCP·점검·정리 작업 | 별도 로그인·풀, 호환 쓰기 | 허용된 저장 함수만 EXECUTE. 원본 두 종류·양쪽 초안·토큰·루틴·제안·점검·세션·수행·세트·일별 목표·모드 직접 변경 불가 |
 | 신규 Drive | 별도 로그인, 기존 계정 선택 유지 | 전용 이관 함수만 실행, 충돌 검사와 원본·파생 동시 반영 |
 | 관리·백필·복구 | 분리된 관리 주체만 DDL과 진행 상태, 원본 읽기와 파생 채우기 | 전환 시 백필 쓰기 회수, 복구는 검증된 세션 지원판만. 합성 Flutter는 별도 임시 DB |
 

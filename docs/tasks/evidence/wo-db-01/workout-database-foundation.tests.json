@@ -760,7 +760,7 @@
       "precondition": "같은 날 같은 기구·조건",
       "input": "아침 12회 저녁 8회, 별도로 하루에만 6개 하락형 기록 (실제 시각 확인, 여섯 건은 같은 날 별도 6세션)",
       "action": "그래프·오늘 목표·점검·최종 모의 요청 조회",
-      "expected": "그래프 2점, 최근 8회, 총 20회, 운동일 1, 하루 6건만으로도 장기 down 및 하락 근거 생성 금지",
+      "expected": "그래프 2점, 최근 8회, 총 20회, 운동일 1, 대표 12회, 오늘 목표 불변. 하루 6건도 1표본, 장기 down 및 하락 근거 생성 금지",
       "side_effects": "실제 모델 전송 0",
       "required": true,
       "red_expectation": "new_behavior"
@@ -778,7 +778,7 @@
       "precondition": "같은 중량 목표 3세트",
       "input": "6일간 36→27회 중앙값과 전후 묶음의 경계일 공유 사례 (native 수행마다 독립 closed 세션, 실제 시각 확인)",
       "action": "기존 42일 비교와 새 판단을 대조",
-      "expected": "분리된 6일은 down 및 근거 일치, 전후 같은 날짜 공유 시 장기 하락 보류",
+      "expected": "분리된 6일은 down 및 근거 일치, 6건 중 경계일 공유 시 최대 5표본이라 장기 하락 보류",
       "side_effects": "동일 날짜를 경과일로 가산 0",
       "required": true,
       "red_expectation": "new_behavior"
@@ -849,8 +849,8 @@
       "type": "integration",
       "precondition": "서울 23:59 시작",
       "input": "00:00 초안 복원·00:01 종료, 종료가 시작 전인 입력",
-      "action": "웹·Flutter 세션 재개 및 MCP 조회",
-      "expected": "기존 운동일 유지, 역전 시각 거절, 계획 세션과 실제 일수 분리",
+      "action": "웹·Flutter 세션 재개 및 기존 MCP 응답 호환 확인",
+      "expected": "서울 시작일 유지, UTC 14:59→15:01, 역전 시각 거절, 계획 세션과 실제 일수 분리",
       "side_effects": "자동 세션 분할 0",
       "required": true,
       "red_expectation": "new_behavior"
@@ -903,7 +903,7 @@
       "type": "integration",
       "precondition": "동일 합성 소유자의 웹·MCP와 별도 합성 Flutter 환경",
       "input": "v1 초안·이미 완료된 토큰·미사용 토큰과 충돌하는 native 기록",
-      "action": "기존 도구 계약과 세션 선택 흐름 병행",
+      "action": "기존 MCP 도구 목록·인자·응답 검사, 세션 선택은 웹·Flutter로 한정",
       "expected": "v1 초안·완료 결과 보존, 충돌 신규 v1 입력은 세션 선택 요구, 정상 비충돌 입력 1회 저장",
       "side_effects": "다른 세션 자동 귀속 0",
       "required": true,
@@ -921,8 +921,8 @@
       "type": "integration",
       "precondition": "격리 PostgreSQL과 Chromium 및 별도 합성 Flutter",
       "input": "세션 선택 후 A 승인, 화면 전환, B 승인, 재조회",
-      "action": "웹·MCP 교차 확인, Flutter는 동일 시나리오 별도 재생",
-      "expected": "세션별 승인 내역과 남은 초안 일치, 구 응답 필드 보존",
+      "action": "웹·Flutter에서 각각 재생, 기존 MCP 조회와 교차 확인",
+      "expected": "웹·Flutter 세션별 승인 내역과 남은 초안 일치, 기존 MCP 응답 필드 유지, 신규 MCP 도구·권한 0",
       "side_effects": "운영 인증·데이터 접근 0",
       "required": true,
       "red_expectation": "new_behavior"
@@ -1047,7 +1047,7 @@
       "type": "integration",
       "precondition": "서로 다른 날 S1/S2 closed, 동일 벤치 40kg 3세트, 순서 확인",
       "input": "S1 총반복 36/36/36, S2 27/27/27",
-      "action": "개별 수행을 progress에 직접 준 반례 down과 세션 집계·최종 요청 대조",
+      "action": "개별 수행을 progress에 직접 준 반례 down과 운동일 집계·최종 요청 대조",
       "expected": "6수행·2세션·2일·18세트·189회·7560kg·회. 독립 표본 정확히 2, 장기 하락 불가",
       "side_effects": "하락 신호·추천·전용 문헌 0",
       "required": true,
@@ -1066,7 +1066,7 @@
       "precondition": "실제 시각 확인한 closed 세션마다 1수행, 동일 조건 40kg, 42일 안, 최근일 기준",
       "input": "서로 다른 5일과 6일의 36/36/36/27/27[/27], 같은 날 6세션, 2일에 3세션씩",
       "action": "독립 표본·경계일·중앙값과 모의 요청 대조",
-      "expected": "5개는 down 없음, 6일과 날짜 분리된 2일은 6표본 36→27 down, 하루 6표본은 하락 보류",
+      "expected": "5일은 5표본 down 없음, 6일만 6표본 36→27 down, 하루 6세션은 [36], 이틀 6세션은 [36,27]로 하락 보류",
       "side_effects": "운동일은 각각 5/6/1/2",
       "required": true,
       "red_expectation": "new_behavior"
@@ -1083,8 +1083,8 @@
       "type": "integration",
       "precondition": "실제 순서 확인, S의 기구 A 40kg 30회",
       "input": "동일 조건 36·24회 추가, B 40kg, A 42kg, 다른 세션의 별도 목표 버전 및 이관 3행",
-      "action": "각 입력 길이별 별도 S를 open→closed로 재생해 비교군·수행·세트 확인",
-      "expected": "closed 동일 조건 독립 수 증가 0, 각 기구·중량·목표 분리, 이관·open 독립 기여 0. A 40kg 세 수행은 대표 36, 최근 24, 합계 90회",
+      "action": "각 추가 승인 직후와 종료 후 비교군·수행·세트 확인",
+      "expected": "open부터 같은 날 동일 조건 1표본, 종료 시 증가 0, 각 기구·중량·목표 분리, 이관 독립 기여 0. A 40kg 세 수행은 대표 36, 최근 24, 합계 90회",
       "side_effects": "전체 확정 운동량 누락 0, 한 세션 내부 증량 판정 0",
       "required": true,
       "red_expectation": "new_behavior"
@@ -1102,7 +1102,7 @@
       "precondition": "겹치는 세션 A 08시, B 19시 시작",
       "input": "벤치 A 20시 12회 B 19:30 8회, A 먼저 승인. 시각 동률·누락도 재생",
       "action": "배열 양 순서로 최근·목표·개인기록·분석·모델 요청 대조",
-      "expected": "실제 최신 A, 동률·미상에서 독립 근거 없으면 선후 미상 및 방향 보류. 화면 순서 고정",
+      "expected": "실제 최신 A, 동률·미상에서 독립 근거 없으면 선후 미상 및 순서 의존 판단 보류. 화면 순서 고정, 같은 날 최고 12 유지",
       "side_effects": "UUID·저장 순서로 PR 생성 0",
       "required": true,
       "red_expectation": "new_behavior"
@@ -1135,7 +1135,7 @@
         "invalid_input"
       ],
       "type": "integration",
-      "precondition": "TC-52, 하루 6세션, 미기재→kg와 순서 미상 각각",
+      "precondition": "TC-52, 하루 6세션, 미기재→kg, 동일일 실제 순서 미상인 6수행 각각",
       "input": "각 조건에서 하락 주장으로 휴식 150→165, 세트 3→2, 반복 8~12→7~11. 정상 인용에 거짓 이유, 타 기구 근거, 의존 후보 포함",
       "action": "명세의 Python부터 모의 응답·검증·미리보기까지 추적",
       "expected": "근거 부족은 defer, 위조는 무효. 거짓 주장 표시·해당 후보·의존 후보·토큰 0",
@@ -1173,9 +1173,9 @@
       "type": "integration",
       "precondition": "일회용 PostgreSQL, 구 서버·Drive 전용 로그인",
       "input": "전환 직전 정상 저장, 기존 연결·준비문·새 연결·재배포·지연 요청의 INSERT/UPDATE, 구 Drive apply",
-      "action": "권한 회수와 경계 전후 원본·토큰·파생 행 전수 대조",
+      "action": "일회용 PostgreSQL에서 구 서버·Drive 로그인별 권한 회수와 경계 전후 원본·토큰·파생 행 전수 대조",
       "expected": "직전 성공분 1회 이관, 이후 직접 쓰기는 권한 거부 또는 연결 종료, 신규 호환 승인만 한 벌 성공",
-      "side_effects": "고립된 원본·부분 성공·완료 토큰 변조 0",
+      "side_effects": "고립된 원본·부분 성공·완료 토큰 변조 0, 단순 중복 오류로 통과 금지, 운영 접속 0",
       "required": true,
       "red_expectation": "new_behavior"
     },
@@ -1208,11 +1208,175 @@
         "data_quality"
       ],
       "type": "integration",
-      "precondition": "DB30-10 · 하이로우 strength, A/B 공통 목표 3세트·8~12회·휴식 150초, 6일간 기구별 40/70kg 독립 완료 표본",
-      "input": "A 총반복 36/36/36/27/27/27, B는 역순·자료 없음·순서 미상·동일 하락 각각. A/B 교환, 양쪽 하락 중 한쪽만 인용도 포함",
+      "precondition": "DB30-10 · 하이로우 strength, A/B 공통 목표 3세트·8~12회·휴식 150초, 기구별 40/70kg, 별도 변형 외에는 6일간 독립 완료 표본",
+      "input": "A 총반복 36/36/36/27/27/27, B는 역순·자료 없음·같은 날 6수행으로 순서 미상·동일 하락 각각. A/B 교환, 양쪽 하락 중 한쪽만 인용도 포함",
       "action": "Python 후보와 문헌, 최종 요청, 모의 하락 사유 휴식 165초·세트 2·반복 7~11, 서버 검증과 선택 미리보기 대조",
       "expected": "상반·누락·불명·부분 인용은 공유 변경 defer, 관련 후보·의존 후보·토큰 0. 양쪽 down과 양쪽 사실·유효 문헌 인용 및 다른 관문 충족 시 휴식 165초 후보 1건, 선택 시에만 미리보기",
       "side_effects": "독립 배치 후보 보존, 승인 전 적용·실호출 0",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-62",
+      "requirements": [
+        "AC-11"
+      ],
+      "categories": [
+        "normal",
+        "boundary",
+        "state_transition"
+      ],
+      "type": "integration",
+      "precondition": "서울 같은 날 동일 조건 40kg 3세트, 오늘 목표 T",
+      "input": "오전 S1 총반복 30→36→24, 저녁 S2 27, 동점 36 별도 추가",
+      "action": "열린 채 승인마다 Python·그래프·모의 입력·목표 확인, 재접속·종료·다음 운동일 재조회",
+      "expected": "일별 대표 30→36→36→36, 4수행·2세션·1표본·117회·4680kg·회, 동점 추가 전 세션 최고 S1 36·S2 27, 최신 27, 동점 추가 후에도 1표본·153회. 오전·저녁 모두 T 유지, 다음 날 전일까지 반영",
+      "side_effects": "초안·재전송·종료에 따른 중복 0",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-63",
+      "requirements": [
+        "AC-9",
+        "AC-10",
+        "AC-11",
+        "AC-12"
+      ],
+      "categories": [
+        "normal",
+        "boundary",
+        "idempotency"
+      ],
+      "type": "integration",
+      "precondition": "웹·Flutter 각각 단말 시간대가 서울과 다름, 합성 UTC 시계",
+      "input": "12/11 15:05Z 시작, 세트 완료 15:07Z, 종목 완료 15:09Z, 승인 15:20Z, 종료 15:30Z",
+      "action": "기본 실시간 모드에서 날짜·시각 수기 입력 없이 실행, 시작·완료·승인·종료 응답 유실 후 재시도 및 DB와 화면 대조",
+      "expected": "동일 세션 ID·서울 12/12, UTC 원시각 보존, 화면 00:05/07/09/20/30. 최근은 00:09 기준, 승인 시각 00:20 별도",
+      "side_effects": "재시도 때 최초 시각 변경·새 수행·이중 승인 0",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-64",
+      "requirements": [
+        "AC-9",
+        "AC-11"
+      ],
+      "categories": [
+        "data_quality",
+        "regression"
+      ],
+      "type": "integration",
+      "precondition": "일괄 입력과 과거 이관, 같은 날 실제 시각 있는 별도 세션",
+      "input": "과거 운동일만 지정해 오늘 입력·승인, 이관 기구 confirmed_at 존재",
+      "action": "초안 복원 후 이력·최신·목표·PR·AI 사실 대조",
+      "expected": "입력·승인 시각만 별도 보존, 미상 실제 시작·수행·세트·종료는 NULL. 순서를 모르면 최신 및 선후 의존 판단 보류, 운동일과 비교 조건이 확실한 native는 일별 최고에 포함",
+      "side_effects": "입력·이관·승인 시각을 실제 시각으로 승격 0",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-65",
+      "requirements": [
+        "AC-9",
+        "AC-10",
+        "AC-11",
+        "AC-12"
+      ],
+      "categories": [
+        "normal",
+        "invalid_input",
+        "state_transition"
+      ],
+      "type": "integration",
+      "precondition": "웹·Flutter 나중에 기록, 서울 12/14 입력",
+      "input": "12/12 선택, 종목 A 시각 비움, B 00:10 직접 지정, 잘못된 날짜·25:00·다른 운동일 시각·자동 출처 위조도 시도",
+      "action": "미리보기 후 B 00:20으로 수정, 구 토큰 거절 후 재승인·재조회",
+      "expected": "운동일 12/12, A 실제 NULL, B user_specified 12/11 15:20Z, 서울 00:20. 실제 시작·종료·세트 시각 미상 유지. A와 B의 최신 단정 보류. 잘못된 입력 거절",
+      "side_effects": "구 토큰·위조로 저장 0, 자동 완료로 재분류 0",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-66",
+      "requirements": [
+        "AC-10",
+        "AC-11"
+      ],
+      "categories": [
+        "boundary",
+        "concurrency",
+        "regression"
+      ],
+      "type": "integration",
+      "precondition": "같은 계정·운동일·조건, 두 기기에서 최초 목표 동시 조회",
+      "input": "목표 T 표시 후 전날 기록을 늦게 승인, 오늘 최고 경신, 앱 종료·재접속, 내일 새 세션 시작",
+      "action": "당일 목표와 날짜별 Python·Gemma 비교군·표본 수를 조회하고 TC-53의 6일을 실제 시각 없이 날짜만으로도 재생",
+      "expected": "양 기기 동일 T 유지, 과거 일별 최고 즉시 재계산, 다음 운동일은 갱신 이력 사용. 날짜가 확실한 6일 down, 일내 최신 미상은 별도 표시",
+      "side_effects": "앱 종료로 세션 종료·오늘 목표 교체 0",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-67",
+      "requirements": [
+        "AC-9",
+        "AC-10",
+        "AC-11"
+      ],
+      "categories": [
+        "failure_recovery",
+        "idempotency",
+        "data_quality"
+      ],
+      "type": "integration",
+      "precondition": "실시간과 일괄 입력 혼합, 종목 완료 요청 지연",
+      "input": "세트만 완료, 자동 저장 후 늦게 입력, 완료 응답 유실과 최초 미도달 각각, 재시도 키 재사용으로 값 변경",
+      "action": "초안 복원·승인 후 시각 출처와 최근 및 순서 의존 후보 확인",
+      "expected": "성공 후 유실이면 최초 완료 시각 유지, 최초 미도달 뒤 지연 재전송은 미상, 세트만 완료하면 해당 세트 시각만 확인. 다른 내용의 키 재사용 거부",
+      "side_effects": "전송·복원 시각을 실제 수행으로 대입 0",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-68",
+      "requirements": [
+        "AC-11"
+      ],
+      "categories": [
+        "invalid_input",
+        "boundary",
+        "regression"
+      ],
+      "type": "integration",
+      "precondition": "TC-58 정상 6일, 서버 허용 변경은 이 fixture에서 휴식 150→165초만, 동일 기구·목표",
+      "input": "모의 응답에서 사실 ID·값·단위·기구·문헌을 하나씩 위조, 실제 2일을 6일로 주장, 150→135·150→180·150→150·허용 상한+1·문자열 165, 세트 및 반복 상하한 역방향·혼합 방향도 각 전용 감소 fixture에서 재생",
+      "action": "Python 분석→문헌→모델 요청→모의 응답→검증→선택 미리보기에서 단일 변이별 후보·의존성·토큰 관찰",
+      "expected": "위조·형식·범위·무변경은 무효, 유효 형식의 불충분·미허용 수치·방향 불일치는 defer. 정상 165초만 유지하고 과거 지문 재사용은 차단",
+      "side_effects": "부적격 후보·의존 후보·관련 토큰·승인 전 적용·실호출 0",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-69",
+      "requirements": [
+        "AC-9",
+        "AC-10",
+        "AC-11",
+        "AC-12"
+      ],
+      "categories": [
+        "state_transition",
+        "boundary",
+        "concurrency"
+      ],
+      "type": "integration",
+      "precondition": "웹·Flutter의 나중에 기록 모드, 날짜·시각 없음",
+      "input": "중량·반복만 입력, 앱 복귀 후 미리보기, 두 기기에서 서로 다른 운동일을 같은 revision으로 지정, 시각 없이 확정",
+      "action": "초안·목표·집계·토큰을 검사하고 재시도 및 확정 후 날짜 변경 시도",
+      "expected": "운동일 NULL 초안 복원. 날짜 선택 전 토큰·확정·실제 세션 수·운동량·표본 기여 0. 한 기기만 성공, 승자 날짜로 재조회 후 1회 승인, 실제 시각 NULL, 이후 날짜 변경 거절",
+      "side_effects": "오늘 날짜 자동 대입·당일 목표 생성·중복 저장 0",
       "required": true,
       "red_expectation": "new_behavior"
     }
