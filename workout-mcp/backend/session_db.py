@@ -10,6 +10,7 @@ import re
 import psycopg
 from psycopg.types.json import Jsonb
 
+from .write_boundary import write
 from . import equipment, session_migration as migration
 from .postgres_store import owner_key
 from .workbook import Blocked
@@ -35,6 +36,46 @@ def digest(obj):
     return sha256(
         json.dumps(obj, sort_keys=True, separators=(',', ':'), allow_nan=False).encode()
     ).hexdigest()
+
+
+def receipt_hash(owner, sid, key, rid, n, received, delayed, signature, result):
+    return digest(
+        [
+            owner,
+            str(sid),
+            str(key),
+            str(rid),
+            n,
+            iso(received),
+            delayed,
+            signature,
+            result,
+        ]
+    )
+
+
+def verified_receipts(c, owner, sid):
+    row = c.execute(
+        'select journal from workout_private_session_drafts where owner=%s and session_id=%s',
+        (owner, sid),
+    ).fetchone()
+    check(row)
+    expected = row[0].get('completion', {})
+    found = {}
+    for key, rid, n, t, late, signature, result in c.execute(
+        """
+        select event_key,record_id,set_no,received_at,delayed,digest,result
+        from workout_private_completion_receipts where owner=%s and original_session_id=%s""",
+        (owner, sid),
+    ):
+        check(
+            expected.get(str(key))
+            == receipt_hash(owner, sid, key, rid, n, t, late, signature, result),
+            '완료 근거가 일치하지 않습니다.',
+        )
+        found[str(key)] = (str(rid), n, signature, result)
+    check(found.keys() == expected.keys(), '완료 근거가 누락되었습니다.')
+    return found
 
 
 def day_value(day):
@@ -145,10 +186,9 @@ class Commands:
         config = self.rules.get(routine)
         check(config, '운동할 루틴을 선택하세요.')
         sid = uuid4()
-        self.c.execute(
-            """insert into workout_private_sessions(owner,session_id,source_kind,start_key,start_digest,workout_date,routine_id,
-            capture_mode,started_at,status,routine_version,baseline_ref,config)
-            values(%s,%s,'native',%s,%s,%s,%s,%s,%s,'open',%s,%s,%s)""",
+        write(
+            self.c,
+            'start',
             (
                 self.owner,
                 sid,
@@ -163,10 +203,7 @@ class Commands:
                 Jsonb(config),
             ),
         )
-        self.c.execute(
-            'insert into workout_private_session_drafts(owner,session_id) values(%s,%s)',
-            (self.owner, sid),
-        )
+        write(self.c, 'begin_draft', (self.owner, sid))
         return self.load(sid)[0]
 
     def save(self, s, journal, *, bump=False):
@@ -197,8 +234,9 @@ class Commands:
         )
         if bump:
             s['revision'] += 1
-        self.c.execute(
-            'update workout_private_session_drafts set items=%s,revision=%s,journal=%s where owner=%s and session_id=%s',
+        write(
+            self.c,
+            'edit',
             (
                 Jsonb(s['items']),
                 s['draft_revision'],
@@ -207,10 +245,7 @@ class Commands:
                 s['id'],
             ),
         )
-        self.c.execute(
-            'update workout_private_sessions set workout_date=%s,revision=%s where owner=%s and session_id=%s',
-            (s['day'], s['revision'], self.owner, s['id']),
-        )
+        write(self.c, 'revise', (s['day'], s['revision'], self.owner, s['id']))
         return s
 
     def item(self, s, config, x, old):
@@ -272,13 +307,11 @@ class Commands:
         chosen = [items[k] for k in selected]
         for x in chosen:
             original = x.get('original', [s['id'], x['id']])
+            evidence = verified_receipts(self.c, self.owner, original[0])
             receipts = {
-                str(i): str(key)
-                for i, key in self.c.execute(
-                    """select set_no,event_key from workout_private_completion_receipts
-                where owner=%s and original_session_id=%s and record_id=%s""",
-                    (self.owner, *original),
-                )
+                str(n): key
+                for key, (rid, n, _, _) in evidence.items()
+                if rid == original[1]
             }
             check(receipts == x.get('receipts', {}))
         return chosen
@@ -303,11 +336,22 @@ class Commands:
         check(not value or value >= s['started_at'])
         if not n and value:
             check(all((v.get('completed_at') or '') <= value for v in x['sets']))
+        result = dict(s, draft_revision=s['draft_revision'] + 1)
+        j.setdefault('completion', {})[key] = receipt_hash(
+            self.owner,
+            s['id'],
+            key,
+            record,
+            n,
+            self.received,
+            delayed,
+            signature,
+            result,
+        )
         self.save(s, j)
-        self.c.execute(
-            """insert into workout_private_completion_receipts
-            (owner,original_session_id,event_key,record_id,set_no,received_at,delayed,digest,result)
-            values(%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
+        write(
+            self.c,
+            'receipt',
             (
                 self.owner,
                 s['id'],
@@ -339,10 +383,7 @@ class Commands:
             recover=recover,
             epoch=self.epoch,
         )
-        self.c.execute(
-            'insert into workout_private_confirmations(owner,token,payload) values(%s,%s,%s)',
-            (self.owner, token, Jsonb(p)),
-        )
+        write(self.c, 'preview', (self.owner, token, Jsonb(p)))
         return dict(
             token=token, preview=chosen, day=s['day'], state='prepared', recover=recover
         )
@@ -350,7 +391,7 @@ class Commands:
     def commit(self, token):
         row = self.one(
             """select payload,result,created_at>=clock_timestamp()-interval '15 minutes'
-             from workout_private_confirmations where owner=%s and token=%s for update""",
+             from workout_private_confirmations where owner=%s and token=%s""",
             token,
         )
         check(row and row[0].get('_session'))
@@ -375,10 +416,9 @@ class Commands:
                 receipts=x.get('receipts', {}),
                 original=x.get('original'),
             )
-            self.c.execute(
-                """insert into workout_private_exercise_records
-                (owner,session_id,record_id,exercise,slot_id,equipment_id,actual_order,performed_at,time_source,committed_at,memo,record,target,token)
-                values(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
+            write(
+                self.c,
+                'exercise',
                 (
                     self.owner,
                     s['id'],
@@ -399,10 +439,7 @@ class Commands:
             migration.insert_sets(self.c, self.owner, x['id'], record, x['sets'])
             s['items'].remove(x)
         self.save(s, j, bump=True)
-        self.c.execute(
-            'update workout_private_confirmations set result=%s where owner=%s and token=%s',
-            (Jsonb(s), self.owner, token),
-        )
+        write(self.c, 'confirm', (Jsonb(s), self.owner, token))
         return s
 
     def move(self, s, j, selected, target, target_revision, consent):
@@ -459,14 +496,10 @@ class Commands:
         if action in ('edit', 'move', 'complete'):
             check(str(UUID(key)) == key)
             if action == 'complete':
-                old = self.one(
-                    'select digest,result from workout_private_completion_receipts where owner=%s and original_session_id=%s and event_key=%s',
-                    id,
-                    key,
-                )
+                old = verified_receipts(self.c, self.owner, id).get(key)
                 if old:
-                    check(old[0] == signature)
-                    return old[1]
+                    check(old[2] == signature)
+                    return old[3]
             elif key in j:
                 check(j[key]['signature'] == signature)
                 if action == 'move':
@@ -487,10 +520,7 @@ class Commands:
         if action == 'move':
             result = self.move(s, j, **data)
             j[key] = dict(signature=signature, result=result)
-            self.c.execute(
-                'update workout_private_session_drafts set journal=%s where owner=%s and session_id=%s',
-                (Jsonb(j), self.owner, id),
-            )
+            write(self.c, 'move', (Jsonb(j), self.owner, id))
             return result
         if action in ('close', 'cancel', 'date'):
             saved = self.one(
@@ -501,17 +531,28 @@ class Commands:
                 check(
                     s['mode'] == 'retrospective'
                     and not saved
-                    and set(data) <= {'day', 'reconfirm'}
+                    and set(data) <= {'day', 'reconfirm', 'unknown'}
                 )
                 day = day_value(data['day'])
+                unknown = data.get('unknown', [])
+                check(
+                    isinstance(unknown, list)
+                    and len(set(unknown)) == len(unknown)
+                    and set(unknown) <= {x['id'] for x in s['items'] if x.get('at')}
+                )
                 for x in s['items']:
-                    if x.get('at'):
+                    if x['id'] in unknown:
+                        x.pop('at')
+                        x.update(performed_at=None, time_source='unknown')
+                    elif x.get('at'):
                         check(
                             data.get('reconfirm') is True,
                             '새 운동일의 시각을 다시 확인하세요.',
                         )
                         x['performed_at'] = specified(day, x['at'])
-                j.setdefault('dates', []).append([s['day'], day, iso(self.received)])
+                j.setdefault('dates', []).append(
+                    [s['day'], day, iso(self.received), unknown]
+                )
                 s['day'] = day
                 return self.save(s, j, bump=True)
             check(
@@ -535,10 +576,7 @@ class Commands:
                 )
             j['finished'] = signature
             self.save(s, j, bump=True)
-            self.c.execute(
-                'update workout_private_sessions set status=%s,closed_at=%s,ended_at=%s where owner=%s and session_id=%s',
-                (state, now(), end, self.owner, id),
-            )
+            write(self.c, 'finish', (state, now(), end, self.owner, id))
             return self.load(id)[0]
         check(
             self.version == s['version'],
@@ -592,7 +630,7 @@ def dispatch(service, action, **data):
     received = now()
     owner = owner_key()
     try:
-        with service.store.connect() as c:
+        with service.store.runtime() as c:
             service.store._lock_workout(c, owner)
             mode, epoch = migration.state(c)
             check(mode == 'active', '운동 세션이 활성화되지 않았습니다.')

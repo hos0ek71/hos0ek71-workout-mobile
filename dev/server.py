@@ -83,14 +83,16 @@ def make_app(*, review=False, chat=False, review_ai04=None):
                     api.state.review = FixtureReviewService(service, review_ai04, fixture_analyzer)
                 else:
                     seed(service)
-                    service.store.install_history()
-                    for action in ('backfill','read','activate'):
-                        service.store.migrate(action)
+
             api.state.service = service
             if review:
                 if not fixture_analyzer:
                     api.state.review = RoutineReviewService(service)
                 api.state.review.initialize()
+            if not fixture_analyzer:
+                service.store.install_history()
+                for action in ('backfill','read','activate'):
+                    service.store.migrate(action)
             if chat:
                 planner = FixturePlanner()
                 api.state.engine = AgentEngine(planner, ToolExecutor(service), planner.plans)

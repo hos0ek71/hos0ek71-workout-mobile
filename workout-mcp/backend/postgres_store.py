@@ -10,6 +10,7 @@ import psycopg
 from mcp.server.auth.middleware.auth_context import get_access_token
 from psycopg.types.json import Jsonb
 
+from .write_boundary import write,attach
 from . import equipment, session_migration as migration
 from . import routines as routine_rules
 from .workbook import Blocked
@@ -51,6 +52,13 @@ class PostgresWorkoutStore:
     def connect(self):
         return psycopg.connect(self.dsn or os.environ['DATABASE_URL'], connect_timeout=8)
 
+    service_dsn = None
+
+    def runtime(self):
+        if self.service_dsn:
+            return psycopg.connect(self.service_dsn,connect_timeout=8)
+        return self.connect()
+
     def install_history(self):
         migration.install(self)
 
@@ -60,6 +68,8 @@ class PostgresWorkoutStore:
     def initialize(self):
         with self.connect() as connection:
             connection.execute('SELECT pg_advisory_xact_lock(87880001)')
+            if attach(self, connection):
+                return
             connection.execute(
                 'CREATE TABLE IF NOT EXISTS workout_private_drafts ('
                 'owner TEXT NOT NULL, id TEXT NOT NULL, revision INTEGER NOT NULL, data TEXT NOT NULL, '
@@ -106,10 +116,11 @@ class PostgresWorkoutStore:
                 'created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (owner, token))'
             )
 
+
     def read(self, draft_id):
         key = (owner_key(), draft_id)
         try:
-            with self.connect() as connection:
+            with self.runtime() as connection:
                 row = connection.execute(
                     'SELECT revision, data FROM workout_private_drafts WHERE owner=%s AND id=%s', key,
                 ).fetchone()
@@ -122,7 +133,7 @@ class PostgresWorkoutStore:
     def save(self, draft_id, revision, encoded):
         key = (owner_key(), draft_id)
         try:
-            with self.connect() as connection:
+            with self.runtime() as connection:
                 self._lock_workout(connection, key[0])
                 current = connection.execute(
                     'SELECT revision, data FROM workout_private_drafts WHERE owner=%s AND id=%s', key,
@@ -133,17 +144,9 @@ class PostgresWorkoutStore:
                     raise Blocked('다른 화면에서 임시 기록 수정됨. 덮어쓰기 차단')
                 self._protect_draft(connection, *key, encoded, current[1] if current else None)
                 if revision == 0:
-                    changed = connection.execute(
-                        'INSERT INTO workout_private_drafts (owner, id, revision, data) VALUES (%s, %s, 1, %s) '
-                        'ON CONFLICT (owner, id) DO NOTHING RETURNING revision',
-                        (*key, encoded),
-                    ).fetchone()
+                    changed = write(connection, 'new_draft', (*key, encoded)).fetchone()
                 else:
-                    changed = connection.execute(
-                        'UPDATE workout_private_drafts SET revision=revision+1, data=%s '
-                        'WHERE owner=%s AND id=%s AND revision=%s RETURNING revision',
-                        (encoded, *key, revision),
-                    ).fetchone()
+                    changed = write(connection, 'save_draft', (encoded, *key, revision)).fetchone()
                 if not changed:
                     raise Blocked('다른 화면에서 임시 기록 수정됨. 덮어쓰기 차단')
         except psycopg.Error:
@@ -190,7 +193,7 @@ class PostgresWorkoutStore:
     def latest(self, exercises):
         owner = owner_key()
         try:
-            with self.connect() as connection:
+            with self.runtime() as connection:
                 rows = migration.read_query(connection,
                     'SELECT DISTINCT ON (exercise) exercise, workout_date, record '
                     'FROM workout_private_records WHERE owner=%s AND exercise=ANY(%s) '
@@ -216,7 +219,7 @@ class PostgresWorkoutStore:
     def last_workout_dates(self, routine_ids, day):
         owner = owner_key()
         try:
-            with self.connect() as connection:
+            with self.runtime() as connection:
                 mode, _ = migration.state(connection)
                 if mode in ("read", "active"):
                     dates = WorkoutDates(connection.execute("""select routine,max(workout_date) from workout_private_history
@@ -259,7 +262,7 @@ class PostgresWorkoutStore:
         owner = owner_key()
         token = uuid4().hex
         try:
-            with self.connect() as connection:
+            with self.runtime() as connection:
                 self._lock_workout(connection, owner)
                 current, _ = self._current_routines(connection, owner)
                 if current != routine_version:
@@ -270,10 +273,7 @@ class PostgresWorkoutStore:
                     self._match_draft(connection, owner, draft)
                 if not self._new_records(connection, owner, payload):
                     return {'state': 'duplicate', 'preview': payload, 'message': '이미 저장된 운동 기록입니다.'}
-                connection.execute(
-                    'INSERT INTO workout_private_confirmations (owner, token, payload) VALUES (%s,%s,%s)',
-                    (owner, token, Jsonb({**payload, '_draft': draft} if draft else payload)),
-                )
+                write(connection, 'preview', (owner, token, Jsonb({**payload, '_draft': draft} if draft else payload)))
         except psycopg.Error:
             raise Blocked('저장 미리보기 DB 요청 실패. 다시 시도하세요.') from None
         return {'state': 'prepared', 'token': token, 'preview': payload}
@@ -289,7 +289,7 @@ class PostgresWorkoutStore:
     def commit(self, token):
         owner = owner_key()
         try:
-            with self.connect() as connection:
+            with self.runtime() as connection:
                 self._lock_workout(connection, owner)
                 confirmation = connection.execute(
                     'SELECT payload, result, created_at >= CURRENT_TIMESTAMP - INTERVAL \'15 minutes\' '
@@ -319,27 +319,15 @@ class PostgresWorkoutStore:
                 for record in records:
                     common = (payload['routine'], payload['memo'], Jsonb(record))
                     if 'equipment_id' in record:
-                        connection.execute(
-                            'INSERT INTO workout_private_equipment_records '
-                            '(owner, workout_date, slot_id, equipment_id, routine, memo, record) '
-                            'VALUES (%s,%s,%s,%s,%s,%s,%s)',
-                            (owner, payload['date'], record['slot_id'], record['equipment_id'], *common),
-                        )
+                        write(connection, 'equipment', (owner, payload['date'], record['slot_id'], record['equipment_id'], *common))
                     else:
-                        connection.execute(
-                            'INSERT INTO workout_private_records '
-                            '(owner, workout_date, exercise, routine, memo, record) VALUES (%s,%s,%s,%s,%s,%s)',
-                            (owner, payload['date'], record['name'], *common),
-                        )
+                        write(connection, 'ordinary', (owner, payload['date'], record['name'], *common))
                 migration.mirror(connection,owner)
                 result = {
                     'state': 'verified', 'mode': 'neon-demo', 'preview': payload,
                     'message': '운동 기록을 저장했습니다.' if records else '이미 저장된 운동 기록입니다.',
                 }
-                connection.execute(
-                    'UPDATE workout_private_confirmations SET result=%s WHERE owner=%s AND token=%s',
-                    (Jsonb(result), owner, token),
-                )
+                write(connection, 'confirm', (Jsonb(result), owner, token))
         except psycopg.Error:
             raise Blocked('운동 기록 DB에 저장하지 못했습니다.') from None
         return result
@@ -420,7 +408,7 @@ class PostgresWorkoutStore:
 
     def _query(self, sql, params, message):
         try:
-            with self.connect() as connection:
+            with self.runtime() as connection:
                 if 'workout_private_records' in sql or 'workout_private_equipment_records' in sql:
                     return migration.read_query(connection,sql,params).fetchall()
                 return connection.execute(sql, params).fetchall()
@@ -430,7 +418,7 @@ class PostgresWorkoutStore:
     def current_routines(self):
         owner = owner_key()
         try:
-            with self.connect() as connection:
+            with self.runtime() as connection:
                 return self._current_routines(connection, owner)
         except psycopg.Error:
             raise Blocked('루틴 DB 조회 실패. 다시 시도하세요.') from None
@@ -471,22 +459,17 @@ class PostgresWorkoutStore:
     def propose_routines(self, base_version, routines, note, summary, *, deadline=None):
         owner, token = owner_key(), uuid4().hex
         try:
-            with self.connect() as connection:
+            with self.runtime() as connection:
                 if deadline is not None:
                     self._agent_statement_timeout(connection, deadline)
                     self._lock_workout(connection, owner)
                     self._agent_statement_timeout(connection, deadline)
                     if self._current_routines(connection, owner)[0] != base_version:
                         raise StaleAgentRoutine
-                connection.execute(
-                    'DELETE FROM workout_private_routine_proposals WHERE owner=%s AND applied_version IS NULL '
-                    'AND created_at < CURRENT_TIMESTAMP - INTERVAL \'1 day\'', (owner,),
-                )
-                connection.execute(
-                    'INSERT INTO workout_private_routine_proposals (owner, token, base_version, routines, note, summary) '
-                    'VALUES (%s,%s,%s,%s,%s,%s)',
-                    (owner, token, base_version, Jsonb(routines), note, Jsonb(summary)),
-                )
+                if deadline is None:
+                    self._lock_workout(connection,owner)
+                write(connection, 'expire_proposals', (owner,))
+                write(connection, 'proposal', (owner, token, base_version, Jsonb(routines), note, Jsonb(summary)))
                 if deadline is not None and monotonic() >= deadline:
                     raise TimeoutError
         except psycopg.Error as error:
@@ -505,7 +488,7 @@ class PostgresWorkoutStore:
     def apply_routines(self, token, *, agent_only=False, active_sources=()):
         owner = owner_key()
         try:
-            with self.connect() as connection:
+            with self.runtime() as connection:
                 self._lock_workout(connection, owner)
                 row = connection.execute(
                     'SELECT base_version, routines, note, summary, applied_version, '
@@ -540,20 +523,10 @@ class PostgresWorkoutStore:
                 changed = [routine for routine, order in self._exercise_orders(previous).items()
                            if new_orders.get(routine) != order]
                 version = current + 1
-                connection.execute(
-                    'INSERT INTO workout_private_routines (owner, version, routines, note) VALUES (%s,%s,%s,%s)',
-                    (owner, version, Jsonb(routines), note),
-                )
-                connection.execute(
-                    'UPDATE workout_private_routine_proposals SET applied_version=%s WHERE owner=%s AND token=%s',
-                    (version, owner, token),
-                )
+                write(connection, 'routine', (owner, version, Jsonb(routines), note))
+                write(connection, 'apply', (version, owner, token))
                 if changed:
-                    connection.execute(
-                        "DELETE FROM workout_private_confirmations "
-                        "WHERE owner=%s AND result IS NULL AND payload->>'routine'=ANY(%s)",
-                        (owner, changed),
-                    )
+                    write(connection, 'stale', (owner, changed))
         except psycopg.Error:
             raise Blocked('루틴 변경 적용 실패. 같은 제안으로 다시 시도하세요.') from None
         return {'state': 'applied', 'version': version, 'previous_version': base_version, 'lines': summary['lines'],

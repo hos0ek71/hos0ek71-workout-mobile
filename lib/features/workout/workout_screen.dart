@@ -335,7 +335,16 @@ class WorkoutScreenState extends State<WorkoutScreen>
             spacing: 8,
             runSpacing: 8,
             children: [
-              for (final row in entries(_choices!['routines']))
+              for (final row in [
+                ...entries(_choices!['routines']),
+                for (final id
+                    in (_choices!['recovery_routines'] as List? ?? const []))
+                  <String, dynamic>{
+                    'id': id,
+                    'label': '$id · 이전 운동 복구',
+                    'recovery': true,
+                  },
+              ])
                 SizedBox(
                   width: width,
                   child: OutlinedButton(

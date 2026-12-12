@@ -14,6 +14,7 @@ FIELD_UNITS = {'sets': 'sets', 'reps': 'reps', 'rest_seconds': 's', 'position': 
 FIELD_LABELS = {'sets': '세트 수', 'reps': '목표 반복 범위', 'rest_seconds': '계획 휴식', 'position': '계획 순서'}
 UNIT_LABELS = {'sets': '세트', 'reps': '회', 's': '초', 'position': '번째',
                'days': '일', 'exercises': '종목', 'sessions': '회 기록',
+               'total_reps_per_day': '회 (일별 최고 총반복)',
                'total_reps_per_session': '회 (세션별 총반복)'}
 
 
@@ -116,6 +117,9 @@ def project(snapshot, profile, report):
     fact('balance', 'balance-recent-direct', values['balance']['observed_direct_sets'], 'sets',
          'derived', caption='최근 완료 4주 · 전체 직접 세트')
     series = values['progression']['series']
+    if daily:
+        # Legacy results remain visible, but cannot count as verified workout days.
+        series = [s for s in series if s.get('daily')]
     coverage = values['progression']['coverage']
     valid_signals = set()
     eligible_samples = 0
@@ -138,8 +142,8 @@ def project(snapshot, profile, report):
                 segment = f'{equip}-s{i}'
                 for suffix, field, unit, origin, label in [
                     ('status', 'status', 'trend', 'derived', '수행 추세'),
-                    ('samples', 'comparable_samples', 'sessions', 'derived', '같은 조건 표본'),
-                    ('reps', 'last_reps', 'reps', 'observed', '최근 세트별 반복'),
+                    ('samples', 'comparable_samples', 'days' if daily else 'sessions', 'derived', '같은 조건 표본'),
+                    ('reps', 'last_reps', 'reps', 'observed', '일별 최고 수행의 세트별 반복' if daily else '최근 세트별 반복'),
                     ('load', 'last_load', 'load_display', 'observed', '최근 중량'),
                 ]:
                     if suffix == 'load' and s['kind'] == 'unweighted':
@@ -171,8 +175,8 @@ def project(snapshot, profile, report):
                     sample = totals[-4:] if assessed and len(totals) < 6 else totals
                     comparison_id = f'{segment}-comparison'
                     fact('progression', comparison_id, sample,
-                         'total_reps_per_session', 'derived', target=alias,
-                         caption=f"{ex['name']} · 같은 중량·목표 세트 비교 구간의 세션별 총반복")
+                         'total_reps_per_day' if daily else 'total_reps_per_session', 'derived', target=alias,
+                         caption=f"{ex['name']} · 같은 중량·목표 세트 비교 구간의 {'일별 최고' if daily else '세션별'} 총반복")
                 rows.append({'id': segment, 'unit_class': s['unit_class'], 'kind': s['kind'],
                              'eligible_observation': eligible, 'comparison_fact': comparison_id,
                              'trend_assessed': comparison_id is not None and assessed,

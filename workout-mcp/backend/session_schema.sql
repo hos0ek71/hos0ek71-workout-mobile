@@ -81,7 +81,7 @@ CREATE VIEW workout_private_history AS
 CREATE FUNCTION workout_private_require_projection() RETURNS trigger LANGUAGE plpgsql SET search_path FROM CURRENT AS $$
 DECLARE phase text;
 BEGIN
- SELECT mode INTO STRICT phase FROM workout_private_migration_versions WHERE version=1 FOR SHARE;
+ SELECT mode INTO STRICT phase FROM workout_private_migration_versions WHERE version=1;
  IF phase='legacy' THEN RETURN NULL; END IF;
  IF phase='paused' OR TG_OP<>'INSERT' THEN RAISE EXCEPTION 'history read only'; END IF;
  IF TG_TABLE_NAME='workout_private_records' THEN

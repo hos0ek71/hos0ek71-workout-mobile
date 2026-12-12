@@ -33,6 +33,11 @@ class ReviewStore:
         self.workout = workout
 
     def initialize(self):
+        if self.workout.service_dsn:
+            # Active schemas are installed offline. Runtime logins never issue DDL.
+            with self.workout.runtime() as connection:
+                connection.execute('SELECT id FROM workout_private_routine_reviews LIMIT 0')
+            return
         with self.workout.connect() as connection:
             connection.execute('SELECT pg_advisory_xact_lock(87880001)')
             connection.execute(
@@ -54,7 +59,7 @@ class ReviewStore:
     def transaction(self, deadline, *, read_only=False):
         owner = owner_key()
         try:
-            with self.workout.connect() as connection:
+            with self.workout.runtime() as connection:
                 if read_only:
                     connection.execute('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY')
                 self.workout._agent_statement_timeout(connection, deadline)

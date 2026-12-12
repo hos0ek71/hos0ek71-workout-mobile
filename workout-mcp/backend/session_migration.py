@@ -7,6 +7,8 @@ from uuid import uuid4
 import psycopg
 from psycopg.types.json import Jsonb
 from psycopg import sql
+from .write_boundary import write
+from . import write_boundary
 from .workbook import Blocked
 
 DDL = Path(__file__).with_name('session_schema.sql')
@@ -30,6 +32,8 @@ def state(c, *, write=False):
         'select mode,epoch from workout_private_migration_versions where version=1'
     ).fetchone()
     require(row and row[0] != 'paused')
+    if write and row[0] == 'active':
+        require(c.info.user in write_boundary.identities(c)[3:])
     return row
 
 
@@ -78,22 +82,19 @@ def expand(record):
 
 
 def insert_sets(c, owner, rid, record, items=None):
-    with c.cursor() as cur:
-        cur.executemany(
-            'insert into workout_private_set_records(owner,record_id,set_no,load,reps,unit_state,completed_at) values(%s,%s,%s,%s,%s,%s,%s)',
-            [
-                (
-                    owner,
-                    rid,
-                    i,
-                    w,
-                    r,
-                    u,
-                    items[i - 1].get('completed_at') if items else None,
-                )
-                for i, w, r, u in expand(record)
-            ],
+    for params in [
+        (
+            owner,
+            rid,
+            i,
+            w,
+            r,
+            u,
+            items[i - 1].get('completed_at') if items else None,
         )
+        for i, w, r, u in expand(record)
+    ]:
+        write(c, 'sets', params)
 
 
 SOURCES = """select owner,workout_date,exercise,null::text as slot_id,null::text as equipment_id,routine,memo,record,null::timestamptz as confirmed_at
@@ -125,9 +126,9 @@ def project(c, rows):
                 == (slot, option)
             )
         )
-        c.execute(
-            """insert into workout_private_sessions(owner,session_id,source_kind,workout_date,routine_id,capture_mode,status,ordinary_exercise,native_slot,native_option)
-            values(%s,%s,%s,%s,%s,'legacy','legacy_unknown',%s,%s,%s)""",
+        write(
+            c,
+            'parent',
             (
                 owner,
                 rid,
@@ -139,11 +140,7 @@ def project(c, rows):
                 option,
             ),
         )
-        c.execute(
-            """insert into workout_private_exercise_records(owner,session_id,record_id,exercise,slot_id,equipment_id,committed_at,memo,record)
-            values(%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
-            (owner, rid, rid, name, slot, option, at, memo, Jsonb(rec)),
-        )
+        write(c, 'copy', (owner, rid, rid, name, slot, option, at, memo, Jsonb(rec)))
         insert_sets(c, owner, rid, rec)
 
 
@@ -172,6 +169,40 @@ def audit(c):
                 different += 1
         if sets.get((owner, rid)) != expand(rec):
             different += 1
+    # Compare the immutable first-delivery journal with both live drafts and confirmed items.
+    from .session_db import verified_receipts
+
+    different += c.execute("""select count(*) from workout_private_sessions s
+        left join workout_private_session_drafts d using(owner,session_id)
+        where source_kind='native' and d.session_id is null""").fetchone()[0]
+    evidence = {}
+    references = {}
+
+    def collect(owner, sid, rid, rec):
+        original = rec.get('original') or [str(sid), str(rid)]
+        for n, key in rec.get('receipts', {}).items():
+            references.setdefault((owner, original[0], key), []).append(
+                (original[1], int(n))
+            )
+
+    for owner, sid, items in c.execute(
+        'select owner,session_id,items from workout_private_session_drafts'
+    ):
+        try:
+            for key, (rid, n, _, _) in verified_receipts(c, owner, sid).items():
+                evidence[(owner, str(sid), key)] = [(rid, n)]
+        except Blocked:
+            different += 1
+        for x in items:
+            collect(owner, sid, x['id'], x)
+    for owner, sid, rid, rec in c.execute(
+        "select owner,session_id,record_id,record from workout_private_history where source_kind='native'"
+    ):
+        collect(owner, sid, rid, rec)
+    different += sum(
+        evidence.get(k) != references.get(k)
+        for k in evidence.keys() | references.keys()
+    )
     review = c.execute(
         "select to_regclass('workout_private_routine_reviews')"
     ).fetchone()[0]
@@ -184,12 +215,7 @@ def audit(c):
 
 
 def verify_boundary(c):
-    # Any additional grant could belong to a legacy pool, including inherited grants.
-    require(
-        not c.execute("""select 1 from pg_class t cross join lateral aclexplode(t.relacl) a
-        where t.relnamespace=current_schema()::regnamespace and t.relname like 'workout_private_%'
-        and a.grantee<>t.relowner and a.privilege_type in ('INSERT','UPDATE','DELETE','TRUNCATE','TRIGGER') limit 1""").fetchone()
-    )
+    write_boundary.verify(c)
     require(
         not c.execute(
             'select 1 from pg_prepared_xacts where database=current_database()'
@@ -276,6 +302,14 @@ def migrate(store, action, *, size=200):
                         not any(result[k] for k in ['different', 'missing', 'extra'])
                     )
                 if target == 'active':
+                    if (
+                        action == 'activate'
+                        and not c.execute(
+                            'select 1 from pg_roles where rolname=%s',
+                            (write_boundary.identities(c)[1],),
+                        ).fetchone()
+                    ):
+                        write_boundary.install(c)
                     verify_boundary(c)
                 if action == 'resume':
                     require(previous == digest(c))
@@ -283,6 +317,12 @@ def migrate(store, action, *, size=200):
                     'update workout_private_migration_versions set mode=%s,epoch=epoch+1,recovery_digest=%s',
                     (target, digest(c) if action == 'pause' else None),
                 )
+                if target == 'active':
+                    store.service_dsn = write_boundary.login(
+                        store.dsn, write_boundary.identities(c)[3]
+                    )
+                if target == 'legacy':
+                    store.service_dsn = None
                 return
     except (psycopg.Error, KeyError, TypeError, ValueError):
         raise Blocked(INVALID) from None

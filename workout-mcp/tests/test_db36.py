@@ -40,8 +40,8 @@ def test_db36_01_separated_login(db):
     with getattr(db.store, 'runtime', db.store.connect)() as c:
         user, owner, admin = c.execute(
             """select current_user,pg_get_userbyid(relowner),rolsuper
-          from pg_class,pg_roles where oid::regclass='workout_private_sessions'::regclass
-          and rolname=current_user""".replace('where oid', 'where pg_class.oid')
+          from pg_class,pg_roles where pg_class.oid::regclass='workout_private_sessions'::regclass
+          and rolname=current_user"""
         ).fetchone()
         assert user != owner and not admin
         for table in (
@@ -60,8 +60,43 @@ def test_db36_01_separated_login(db):
                         sql.Identifier('workout_private_' + table)
                     )
                 )
+    from backend.postgres_store import PostgresWorkoutStore
+
+    reopened = PostgresWorkoutStore(db.store.service_dsn)
+    reopened.initialize()
+    assert reopened.save('draft', 0, '{}')['revision'] == 1
+    assert reopened.save('draft', 1, '{"v":1}')['revision'] == 2
     assert log(db, start(db), item())['revision'] == 1
     assert save(db, bench('2026-12-01'))['state'] == 'verified'
+    from backend.write_boundary import identities, login
+    from scripts.import_drive import apply
+
+    with db.store.connect() as c:
+        drive = identities(c)[4]
+        with pytest.raises(Blocked):
+            apply(c, [], owner_key())
+    with psycopg.connect(login(db.store.dsn, drive)) as c:
+        with pytest.raises(psycopg.errors.InsufficientPrivilege), c.transaction():
+            c.execute("select wo_begin_draft('a',gen_random_uuid())")
+        plan = [
+            dict(
+                date='2026-12-02',
+                exercise=BENCH,
+                routine=PUSH,
+                memo='',
+                record=dict(
+                    name=BENCH,
+                    weight='40',
+                    reps=[10] * 3,
+                    unit='kg',
+                    bodyweight=False,
+                    source='drive-import',
+                ),
+            )
+        ]
+        assert apply(c, plan, owner_key()) == (1, 0)
+        assert apply(c, plan, owner_key()) == (0, 1)
+    assert db.store.migrate('audit')['missing'] == 0
     db.store.migrate('pause')
     with db.store.connect() as c:
         c.execute(
@@ -158,10 +193,13 @@ def test_db36_06_unrelated_native(db):
     after = snapshot(db)
     assert series(after) == before
     p = project(after, PROFILE, analyze(after, PROFILE, recommend=False))
+    assert p.model['axes']['progression']['samples'] == 1
+    assert 'down' not in p.model['axes']['progression']['signals']
     assert not any(r['decline'] for r in p.model['daily_evidence']['t2'])
 
 
 def test_db36_07_weight_step(db, monkeypatch):
+    monkeypatch.setattr('backend.neon_service.today', lambda: DAY)
     setup(db, monkeypatch)
     log(db, start(db, '2026-12-11'), item(ns=[12] * 3))
     log(db, start(db), item(ns=[8] * 3, weight='42'))

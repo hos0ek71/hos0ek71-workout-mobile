@@ -4,6 +4,7 @@ from collections import defaultdict
 from datetime import date, datetime, timedelta
 from psycopg.types.json import Jsonb
 
+from .write_boundary import write
 from . import progress
 from .session_db import day_value, iso, digest, check, SEOUL
 from .service import goal
@@ -80,22 +81,42 @@ def interval(r):
 
 
 def before(a, b):
-    if a['session'] == b['session'] and a['order'] and b['order']:
+    if session_key(a) == session_key(b) and a['order'] and b['order']:
         return a['order'] < b['order']
     end = interval(a)[1]
     return bool(end and end < interval(b)[0])
 
 
+def session_key(row):
+    return row.get('session', row.get('session_group'))
+
+
 def latest(rows):
+    """A unique sink in an acyclic partial order is reachable from every other item."""
     if not rows:
         return None
-    candidate = rows[0]
-    for row in rows[1:]:
-        if before(candidate, row):
-            candidate = row
-    if all(r is candidate or before(r, candidate) for r in rows):
-        return candidate
-    return None
+    from graphlib import TopologicalSorter, CycleError
+
+    edges = {i: set() for i in range(len(rows))}
+    bounds = [interval(r) for r in rows]
+    for i, a in enumerate(rows):
+        for j in range(i):
+            b = rows[j]
+            if session_key(a) == session_key(b) and a['order'] and b['order']:
+                early, late = (i, j) if a['order'] < b['order'] else (j, i)
+                edges[early].add(late)
+            elif bounds[i][1] and bounds[i][1] < bounds[j][0]:
+                edges[i].add(j)
+            elif bounds[j][1] and bounds[j][1] < bounds[i][0]:
+                edges[j].add(i)
+    sinks = [i for i, out in edges.items() if not out]
+    if len(sinks) != 1:
+        return None
+    try:
+        TopologicalSorter(edges).prepare()
+    except CycleError:
+        return None
+    return rows[sinks[0]]
 
 
 def daily_groups(rows, target):
@@ -114,7 +135,10 @@ def daily_groups(rows, target):
         elif best[0] == sample.total:
             best[1].append(row)
     return [
-        [(n, entries) for _, (n, entries) in sorted(days.items())]
+        [
+            (n, sorted(entries, key=lambda r: digest(r['record'])))
+            for _, (n, entries) in sorted(days.items())
+        ]
         for days in groups.values()
     ]
 
@@ -152,6 +176,11 @@ def track(rows, as_of):
             dict(
                 daily=[n for n, _ in block],
                 status=status,
+                assessment=a['status']
+                if status == a['status']['code']
+                else dict(
+                    code=status, label='단위 미지정', detail='중량 단위 확인 필요'
+                ),
                 delta=a['latest']['delta'],
                 last=series[-1]['date'],
             )
@@ -170,7 +199,7 @@ def track(rows, as_of):
         ):
             earlier = [r for r in rows if r['date'] < chosen['date']]
             old = latest(earlier)
-            if old and old['session'] != chosen['session'] and before(old, chosen):
+            if old and session_key(old) != session_key(chosen) and before(old, chosen):
                 pair = progress.analyze(
                     ref['exercise'],
                     [old, chosen],
@@ -180,7 +209,7 @@ def track(rows, as_of):
                     as_of,
                 )
                 if pair['status']['code'] == 'weight_up':
-                    current['status'] = 'weight_up'
+                    current.update(status='weight_up', assessment=pair['status'])
     return dict(
         current,
         groups=groups,
@@ -188,6 +217,78 @@ def track(rows, as_of):
         target=t,
         version=ref['version'],
     )
+
+
+def comparison_key(r):
+    rec = r['record']
+    unit = 'bodyweight' if rec.get('bodyweight') else rec.get('unit') or 'unspecified'
+    return (
+        r['routine'],
+        r['slot_id'],
+        r['equipment_id'],
+        r['version'],
+        digest(r['target']),
+        'mass' if unit in ('kg', 'lb') else unit,
+    )
+
+
+def graph(report, rows, day):
+    # Detail retains every observation. Only daily samples feed the status and spark.
+    if not rows:
+        return report
+    points = report.get('sessions', []).copy()
+    groups = defaultdict(list)
+    labels = {}
+    recent = latest(rows)
+    legacy = report['latest']
+    last_day = max(r['date'] for r in rows)
+    if legacy and legacy['date'] >= last_day:
+        recent = None
+    if not legacy or legacy['date'] <= last_day:
+        report['latest'] = None
+    segments = {}
+    for r in sorted(rows, key=lambda x: (x['date'], x['performed_at'] or '')):
+        key = comparison_key(r)
+        groups[key].append(r)
+        t = r['target']
+        args = (t['sets'], t['reps_min'], t['reps_max'])
+        detail = progress.analyze(r['exercise'], [r], *args, day, detail=True)
+        label = '세션 ' + str(labels.setdefault(r['session'], len(labels) + 1))
+        label += ' · ' + (
+            datetime.fromisoformat(r['performed_at'])
+            .astimezone(SEOUL)
+            .strftime('%H:%M')
+            if r['performed_at']
+            else '시각 미상'
+        )
+        sample = progress.Session(r['date'], r['record'], *args)
+        point = detail['sessions'][0]
+        if point['segment'] is not None:
+            point['segment'] = segments.setdefault(
+                (key, sample.key), -1 - len(segments)
+            )
+        if key[-1] == 'unspecified':
+            for data in (point, detail['latest']):
+                data.update(volume=None, e1rm=None)
+        if r is recent:
+            report.update(latest=detail['latest'], kind=detail['kind'])
+            recent_point = point
+        point['session_label'] = label
+        points.append(point)
+    if 'sessions' in report:
+        report['sessions'] = sorted(points, key=lambda x: x['date'])
+    if legacy and legacy['date'] > last_day:
+        return report
+    analysis = track(rows, day) if len(groups) == 1 else {}
+    report['spark'] = analysis.get('daily', [])[-progress.SPARK_POINTS :]
+    report['status'] = analysis.get('assessment') or dict(
+        code=analysis.get('status', 'collecting'),
+        label='비교 보류',
+        detail='비교 가능한 조건을 확인하세요.',
+    )
+    if report['status']['code'] == 'weight_up' and recent:
+        recent_point['event'] = 'weight_up'
+    return report
 
 
 def history(cmd, name):
@@ -208,15 +309,7 @@ def history(cmd, name):
             continue
         sessions.add(r['session'])
         t = r['target']
-        key = (
-            r['routine'],
-            r['slot_id'],
-            r['equipment_id'],
-            r['version'],
-            digest(t),
-            'mass' if unit in ('kg', 'lb') else unit,
-        )
-        tracks[key].append(r)
+        tracks[comparison_key(r)].append(r)
         if len(r['sets']) >= t['sets']:
             total = sum(rec['reps'][: t['sets']])
             best[r['session']] = max(best.get(r['session'], 0), total)
@@ -270,10 +363,7 @@ def targets(cmd, routine, day):
                 t['reps_max'],
             )
             result.append(dict(name=name, equipment_id=opt.get('id'), sets=values))
-    cmd.c.execute(
-        'insert into workout_private_daily_targets values(%s,%s,%s,%s,%s)',
-        (*args, Jsonb(result)),
-    )
+    write(cmd.c, 'target', (*args, Jsonb(result)))
     return result
 
 

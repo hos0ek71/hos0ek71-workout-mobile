@@ -56,6 +56,10 @@ def test_session_screen(screen):
     page.get_by_text('종목 완료', exact=True).click()
     page.get_by_role('button', name='저장 미리보기', exact=True).click()
     page.get_by_text('확정 저장', exact=True).click()
+    page.get_by_text('운동 이력', exact=True).click()
+    page.locator('#sessionEditor .sessions').get_by_text(
+        '세션 1', exact=False
+    ).wait_for()
     page.get_by_text('운동 끝내기', exact=True).click()
     page.get_by_text('운동을 마쳤습니다.', exact=True).wait_for()
     assert not any('performed_at' in e for e in events)
@@ -78,3 +82,26 @@ def test_db36_04_switch_and_resume(screen):
     page.get_by_text('OHP · 40 × 10', exact=False).first.wait_for()
     assert len([x for x in events if x['action'] == 'edit']) == 1
     assert not any(x['action'] == 'commit' for x in events)
+
+
+def test_db36_10_recover_from_selector(screen, db):
+    from test_web import ISSUER
+    from test_workout_sessions import account, add, start, item, PUSH, hist
+
+    page, events = screen
+    with account('a', ISSUER):
+        add(db, start(db), item(at='11:00'))
+        config = [r for r in db.list_routines()['routines'] if r['id'] != PUSH]
+        db.apply_routines(db.propose_routines(config)['token'])
+        page.reload()
+        page.get_by_text('PUSH B · 이전 운동 복구').click()
+        page.get_by_text('이어하기', exact=False).first.click()
+        page.get_by_label('벤치프레스 시각 미상으로 변경').check()
+        page.get_by_label('운동일', exact=True).fill('2026-12-11')
+        page.once('dialog', lambda d: d.accept())
+        page.get_by_text('운동일 확인', exact=True).click()
+        page.get_by_text('원래 운동에 저장 미리보기', exact=True).click()
+        page.get_by_text('확정 저장', exact=True).click()
+        page.get_by_text('저장했습니다.', exact=True).wait_for()
+        assert hist(db)['latest']['performed_at'] is None
+        assert hist(db)['latest']['date'] == '2026-12-11'

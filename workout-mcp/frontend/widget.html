@@ -350,7 +350,7 @@ function progressRow(label,progress,lookup) {
   const row=make('button',undefined,'prow');
   row.type='button';
   const left=make('div');
-  left.append(make('b',label),make('p',progress.latest?progressText(progress):'기록 없음','muted'));
+  left.append(make('b',label),make('p',progress.latest?progressText(progress):progress.status.code==='none'?'기록 없음':'최근 순서 미상','muted'));
   const side=make('div',undefined,'prow-side');
   side.append(badge(progress.status),sparkline(progress.spark));
   row.append(left,side);
@@ -407,10 +407,11 @@ function renderProgressDetail(content,progress) {
     return;
   }
   content.append(progressChart(progress),make('p',
-    '점: 날짜별 목표 세트 총 반복수 · 선은 같은 중량끼리만 이음 · 점선: 중량·구성 변경 · ▲ 증량 달성 · 빈 점: 비교 제외','muted'));
+    '점: 수행별 목표 세트 총 반복수 · 선은 같은 중량끼리만 이음 · 점선: 중량·구성 변경 · ▲ 증량 달성 · 빈 점: 비교 제외','muted'));
   const last=progress.latest;
   const stats=make('div',undefined,'stats');
-  for (const [label,value] of [
+  if(!last)stats.append(make('p','최근 순서 미상'));
+  else for (const [label,value] of [
     ['최근',`${last.date} · ${progressText(progress)}`],['같은 중량 기록',last.pr||'—'],
     ['볼륨 (중량×반복 합)',last.volume??'—'],['추정 1RM (10회 이하 세트)',last.e1rm??'—'],
   ]) {
@@ -424,7 +425,7 @@ function renderProgressDetail(content,progress) {
   table.append(headers);
   for (const session of [...progress.sessions].reverse().slice(0,15)) {
     const row=make('tr');
-    const note=[EVENT[session.event],session.excluded,session.pr].filter(Boolean).join(' · ');
+    const note=[session.session_label,EVENT[session.event],session.excluded,session.pr].filter(Boolean).join(' · ');
     for (const value of [session.date.slice(2),session.weights,session.reps.join('/'),session.total,note]) {
       row.append(make('td',value));
     }
@@ -480,6 +481,12 @@ function showChoices(d) {
     if (neon && history.hasChildNodes()) button.append(history);
     return button;
   });
+  if(d.session_enabled && !embedded && window.workoutWeb)for(const id of d.recovery_routines||[]){
+    const label=id+' · 이전 운동 복구';
+    const b=make('button',label);
+    b.onclick=()=>openSessionEditor({id,label,recovery:true});
+    buttons.push(b);
+  }
   $('choices').replaceChildren(...buttons);
   status('운동을 선택하세요');
 }

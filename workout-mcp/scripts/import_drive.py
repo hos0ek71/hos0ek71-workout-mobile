@@ -78,6 +78,7 @@ def apply(connection, rows, owner):
     from psycopg.types.json import Jsonb
 
     from backend import session_migration
+    from backend.write_boundary import write
     with connection.transaction():
         session_migration.state(connection,write=True)
         connection.execute('SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))', (owner,))
@@ -95,12 +96,8 @@ def apply(connection, rows, owner):
                 unchanged += 1
             else:
                 raise Blocked(f"이미 다른 기록이 있습니다: {row['date']} {row['exercise']}")
-        with connection.cursor() as cursor:
-            cursor.executemany(
-                'INSERT INTO workout_private_records (owner, workout_date, exercise, routine, memo, record) '
-                'VALUES (%s,%s,%s,%s,%s,%s)',
-                [(owner, r['date'], r['exercise'], r['routine'], r['memo'], Jsonb(r['record'])) for r in new_rows],
-            )
+        for params in [(owner, r['date'], r['exercise'], r['routine'], r['memo'], Jsonb(r['record'])) for r in new_rows]:
+            write(connection, 'import_record', params)
         session_migration.mirror(connection,owner)
         stored = {
             (day.isoformat(), name): record for day, name, record in connection.execute(
