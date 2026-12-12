@@ -77,7 +77,9 @@ def apply(connection, rows, owner):
     """Insert rows for one account in a single transaction and return (inserted, unchanged)."""
     from psycopg.types.json import Jsonb
 
+    from backend import session_migration
     with connection.transaction():
+        session_migration.state(connection,write=True)
         connection.execute('SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))', (owner,))
         existing = {
             (day.isoformat(), name): record for day, name, record in connection.execute(
@@ -99,6 +101,7 @@ def apply(connection, rows, owner):
                 'VALUES (%s,%s,%s,%s,%s,%s)',
                 [(owner, r['date'], r['exercise'], r['routine'], r['memo'], Jsonb(r['record'])) for r in new_rows],
             )
+        session_migration.mirror(connection,owner)
         stored = {
             (day.isoformat(), name): record for day, name, record in connection.execute(
                 'SELECT workout_date, exercise, record FROM workout_private_records WHERE owner=%s', (owner,),

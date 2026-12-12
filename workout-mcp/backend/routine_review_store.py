@@ -82,7 +82,8 @@ class ReviewStore:
         # algorithm follows the weight segment backwards from its last session.
         names = sorted({name for ex in selected['exercises'] for name in (ex['name'], ex.get('legacy_name')) if name})
         slots = [ex['slot_id'] for ex in selected['exercises'] if ex.get('slot_id')]
-        rows = connection.execute(
+        from . import session_migration
+        rows = session_migration.read_query(connection,
             'SELECT routine, exercise, workout_date, slot_id, equipment_id, '
             "jsonb_strip_nulls(jsonb_build_object('reps',record->'reps','weights',record->'weights',"
             "'weight',record->'weight','unit',record->'unit','bodyweight',record->'bodyweight',"

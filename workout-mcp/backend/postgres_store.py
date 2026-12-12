@@ -10,7 +10,7 @@ import psycopg
 from mcp.server.auth.middleware.auth_context import get_access_token
 from psycopg.types.json import Jsonb
 
-from . import equipment
+from . import equipment, session_migration as migration
 from . import routines as routine_rules
 from .workbook import Blocked
 
@@ -46,6 +46,12 @@ class PostgresWorkoutStore:
 
     def connect(self):
         return psycopg.connect(self.dsn or os.environ['DATABASE_URL'], connect_timeout=8)
+
+    def install_history(self):
+        migration.install(self)
+
+    def migrate(self,action,**options):
+        return migration.migrate(self,action,**options)
 
     def initialize(self):
         with self.connect() as connection:
@@ -181,7 +187,7 @@ class PostgresWorkoutStore:
         owner = owner_key()
         try:
             with self.connect() as connection:
-                rows = connection.execute(
+                rows = migration.read_query(connection,
                     'SELECT DISTINCT ON (exercise) exercise, workout_date, record '
                     'FROM workout_private_records WHERE owner=%s AND exercise=ANY(%s) '
                     'ORDER BY exercise, workout_date DESC',
@@ -207,6 +213,11 @@ class PostgresWorkoutStore:
         owner = owner_key()
         try:
             with self.connect() as connection:
+                if migration.reading(connection):
+                    return dict(connection.execute("""select routine,max(workout_date) from workout_private_history
+                        where owner=%s and routine=any(%s) and workout_date<=%s
+                        and (source_kind<>'ordinary' or record->>'source' is distinct from 'drive-import') group by routine""",
+                        (owner,routine_ids,day)))
                 rows = connection.execute(
                     'SELECT routine, MAX(workout_date) FROM ('
                     'SELECT routine, workout_date FROM workout_private_records '
@@ -281,6 +292,8 @@ class PostgresWorkoutStore:
                 if confirmation is None:
                     raise Blocked('저장 확인 요청을 찾을 수 없습니다.')
                 payload, previous, valid = confirmation
+                if payload.get('_session'):
+                    raise Blocked('운동 세션에서 확인하세요.')
                 if previous is not None:
                     return previous
                 if not valid:
@@ -311,6 +324,7 @@ class PostgresWorkoutStore:
                             '(owner, workout_date, exercise, routine, memo, record) VALUES (%s,%s,%s,%s,%s,%s)',
                             (owner, payload['date'], record['name'], *common),
                         )
+                migration.mirror(connection,owner)
                 result = {
                     'state': 'verified', 'mode': 'neon-demo', 'preview': payload,
                     'message': '운동 기록을 저장했습니다.' if records else '이미 저장된 운동 기록입니다.',
@@ -362,12 +376,19 @@ class PostgresWorkoutStore:
                 pending.append(record)
             elif not same:
                 raise Blocked(f'{record["name"]}: 이 날짜에 다른 값으로 이미 저장된 기록이 있습니다. 저장된 기록은 아직 수정할 수 없습니다.')
+        if pending and migration.state(connection)[0]=='active':
+            for r in pending:
+                if connection.execute('''select 1 from workout_private_history where owner=%s and source_kind='native'
+                  and workout_date=%s and exercise=%s and equipment_id is not distinct from %s limit 1''',
+                  (owner,payload['date'],r['name'],r.get('equipment_id'))).fetchone():
+                    raise Blocked('같은 날 운동이 있습니다. 운동 세션을 선택하세요.')
         return pending
 
     # Routine versions -------------------------------------------------------------------------
 
     @staticmethod
     def _lock_workout(connection, owner):
+        migration.state(connection,write=True)
         # Keep preview issuance, commit and routine application ordered across app instances.
         connection.execute('SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))', (owner,))
 
@@ -393,6 +414,8 @@ class PostgresWorkoutStore:
     def _query(self, sql, params, message):
         try:
             with self.connect() as connection:
+                if 'workout_private_records' in sql or 'workout_private_equipment_records' in sql:
+                    return migration.read_query(connection,sql,params).fetchall()
                 return connection.execute(sql, params).fetchall()
         except psycopg.Error:
             raise Blocked(message) from None
