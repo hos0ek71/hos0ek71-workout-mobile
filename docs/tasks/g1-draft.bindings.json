@@ -1,0 +1,19 @@
+{
+  "cases": {
+    "TC-1": [
+      {
+        "profile": "harness_self",
+        "node": "dev-harness/tests/test_g1_draft.py::test_accept",
+        "assertion": "G1_DRAFT"
+      }
+    ],
+    "TC-2": [
+      {
+        "profile": "harness_self",
+        "node": "dev-harness/tests/test_g1_draft.py::test_reject",
+        "assertion": ""
+      }
+    ]
+  },
+  "replacements": {}
+}
