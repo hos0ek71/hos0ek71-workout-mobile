@@ -1,0 +1,126 @@
+# WO-DB-01 · 데이터 사전과 이전 대응표
+
+[설계 초안](../../workout-database-foundation.md) · 기준 `5dfb1d4d02d30e15dfb4f2e81eb8cc9d6ed90e20` · G1. 아래 현행 구조는 GitHub 소스의 DDL과 읽기·쓰기 경로를 기준으로 재구성했다. 운영 인스턴스의 실제 설치 상태는 미확인이다.
+
+## 현행 저장 책임
+
+표의 이름에는 공통으로 `workout_private_`가 붙는다. 모든 키에서 계정 범위가 우선한다. 서버가 인증한 issuer와 subject의 JSON 배열을 UTF-8로 직렬화하고 SHA-256으로 계산한 `owner`를 사용한다. 이메일·닉네임·클라이언트가 보낸 owner로 연결하지 않는다. 향후 모바일 발급자가 달라지면 별도 인증된 계정 연결 절차가 필요하다.
+
+| 테이블과 현재 기본키 | 주요 값과 관찰한 계약 | 단계 2의 처리 |
+|---|---|---|
+| drafts (owner, id) | id는 v1:루틴:날짜 형식, revision 정수, data TEXT. 선택·미선택 기구별 초안, 미배정 값, 제거 종목과 세트 ID가 남을 수 있다. | 행과 문자열 원본을 보존한다. 충돌 시 오래된 쓰기를 거부한다. 미확정 값은 분석 행으로 옮기지 않는다. |
+| records (owner, workout_date, exercise) | routine·memo·record JSONB. 일반 종목의 중복은 저장한 record 전체로 비교한다. 이름이 같은 종목은 다른 루틴이라도 같은 날 같은 키를 쓴다. | 일반 원본 한 행에 조회용 기록 한 행. 기구 미지정과 Drive 출처, 과거 JSON에 포함된 명시적 장비 정보도 보존한다. |
+| equipment_records (owner, workout_date, slot_id, equipment_id) | routine·memo·record JSONB·confirmed_at. 중복은 weights, reps, unit, bodyweight를 비교한다. 표시명과 라벨이 바뀌어도 같은 기구 이력을 찾는다. | 같은 슬롯의 A/B는 각각 별개다. 날짜가 같을 때의 선택 기준인 confirmed_at을 보존한다. 이 값은 실제 운동 시각과 구분한다. |
+| confirmations (owner, token) | payload·result JSONB, created_at. 완료 결과 우선 재사용, 미처리는 생성 시각과 현재 루틴 및 관련 초안 검증 | 원래 행과 TTL을 계속 사용한다. 처리된 요청의 재전송은 새 확정 행을 만들지 않는다. |
+| routines (owner, version) | 루틴 전체 JSONB·note·created_at. 최대 버전이 현재 프로그램이다. 기본 v0은 파일에만 있다. | 모든 양수 버전의 구성과 순서를 보존하고 v0 파일의 리비전과 내용을 별도 기준으로 고정한다. 기본값 변경으로 과거 설정을 추측하지 않는다. |
+| routine_proposals (owner, token) | base_version·routines·note·summary·applied_version·created_at. 일반 MCP와 채팅/점검의 발급 권한을 구분한다. | 기존 출처 플래그와 적용 여부, 만료, 승인·취소, 이전 승인 결과를 보존한다. 기능 미상인 과거 미적용 에이전트 토큰은 재활성화하지 않는다. |
+| routine_reviews (owner, id) · 점검 활성 시 | routine·fingerprint·expires_at·candidates·revision·last_command·last_response. 만료된 분석과 아직 살아 있는 제안의 취소 창을 구분한다. | 단기 선택·응답 재전송 상태를 유지한다. 목표와 추천 전체를 영구 프로필로 전환하지 않는다. 점검 스키마가 없는 환경도 지원한다. |
+
+근거는 [기본 저장소](../../../../workout-mcp/backend/postgres_store.py), [점검 저장소](../../../../workout-mcp/backend/routine_review_store.py), [점검 재시도·취소](../../../../workout-mcp/backend/routine_review_service.py), [기본 루틴](../../../../workout-mcp/config/routines.json), [Drive 이전 코드](../../../../workout-mcp/scripts/import_drive.py)에 있다. 레거시 [로컬 서비스](../../../../workout-mcp/backend/service.py)의 SQLite drafts·confirmations는 별도 저장소다. Flutter 개발용 임시 PostgreSQL도 실제 이전 대상에서 제외한다.
+
+## B안 전체 관계
+
+물리 접두사는 기존과 같은 `workout_private_`를 제안한다. 아래는 논리명이다. owner는 모든 개인 PK와 FK의 첫 열이며 사용자 테이블은 만들지 않는다. 실선은 B안에서 강제할 관계, 점선은 기존 JSON·애플리케이션에서 검증하는 관계 또는 미래 참조다. owner는 인증 범위를 나타낸다.
+
+```mermaid
+erDiagram
+    OWNER_SCOPE ||..o{ WORKOUT_SESSIONS : owns
+    OWNER_SCOPE ||..o{ ROUTINES : versions
+    ROUTINES o|..o{ WORKOUT_SESSIONS : snapshot
+    RECORDS o|..o| WORKOUT_SESSIONS : ordinary_source
+    EQUIPMENT_RECORDS o|..o| WORKOUT_SESSIONS : equipment_source
+    WORKOUT_SESSIONS ||--o{ EXERCISE_RECORDS : contains
+    EXERCISE_RECORDS ||--|{ SET_RECORDS : sets
+    WORKOUT_SESSIONS o|..o| DRAFTS : session_draft
+    WORKOUT_SESSIONS o|..o{ CONFIRMATIONS : previews
+    CONFIRMATIONS o|..o{ EXERCISE_RECORDS : committed_batch
+    ROUTINE_REVIEWS o|..o{ ROUTINE_PROPOSALS : selection
+    ROUTINE_PROPOSALS o|..o| ROUTINES : applied
+    EXERCISE_CATALOG o|..o{ EXERCISE_RECORDS : optional_identity
+    EXERCISE_CATALOG ||..o{ MUSCLE_ROLES : classification
+    EQUIPMENT_OPTIONS o|..o{ EXERCISE_RECORDS : snapshot
+    OWNER_SCOPE ||..o{ GOAL_REVISIONS : future
+```
+
+### 1. workout_sessions · 날짜가 같은 운동을 구별하는 부모
+
+| 필드 | 제약 및 쓰기 책임 |
+|---|---|
+| owner text, session_id uuid | 복합 PK. 서버가 ID를 생성한다. 날짜·루틴은 UNIQUE가 아니다. |
+| source_kind, start_key uuid, start_digest | native / ordinary / equipment. native만 시작 요청 키와 정규화한 시작 입력 지문 필수. 부분 UNIQUE(owner,start_key). 클라이언트가 재전송까지 유지하는 키는 인증 수단이 아니다. 같은 키의 다른 입력은 충돌이다. |
+| workout_date date, routine_id text | 필수. 서울 기준 사용자 확인 운동일. 자정 통과 시 자동 분할하지 않는다. 이관 행은 원래 일자와 루틴 문자열을 유지한다. |
+| started_at, ended_at, closed_at timestamptz | 실제 시작·종료 각각 NULL 가능. 둘 다 알면 종료 ≥ 시작. 닫기 처리 시각 closed_at은 서버 감사용이다. 실제 시각을 저장 시각으로 채우지 않는다. |
+| status, revision bigint | native는 open → closed 또는 빈 세션만 cancelled. revision ≥ 0, 상태·시각 변경과 새 확정 묶음마다 한 번 증가. closed·cancelled는 쓰기 금지. 이관 행은 legacy_unknown 고정이며 실제 세션 수에서 제외한다. |
+| routine_version bigint, baseline_ref text | 양수는 (owner,routine_version) → routines(owner,version) FK, 삭제 제한. v0은 FK 열 NULL과 불변 기본 구성본 참조(파일 SHA와 보관본)로만 표시. 신규는 둘 중 정확히 하나, 과거 불명은 둘 다 NULL. routine_id가 해당 구성에 있는지 서버가 검증한다. |
+| ordinary_exercise / native_slot, native_option text | ordinary는 앞 열만, equipment는 뒤 두 열만, native는 모두 NULL인 CHECK. 원본 키별 부분 UNIQUE(owner,workout_date,ordinary_exercise) 및 UNIQUE(owner,workout_date,native_slot,native_option). 동일 열 집합을 각각 기존 두 PK에 복합 FK로 연결한다. NULL 허용 MATCH SIMPLE, 삭제 전파 금지. |
+
+기존 일반·기구 **물리 행마다** 기술적 부모 하나와 수행 하나를 만든다. 같은 날짜·루틴이나 토큰에 함께 등장했다는 이유로 묶지 않는다. 승인 payload에는 이미 저장돼 건너뛴 행도 들어갈 수 있다. 재실행 때 원본 키로 기존 부모를 찾고 같은 ID를 재사용한다. 이관 부모당 수행 하나는 해당 부모 ID를 수행 ID로 재사용하고 저장 계층에서 강제한다. 기술 부모 수를 실제 세션 수로 반환하지 않는다. 이관 부모에 새 운동을 추가하지 않는다.
+
+### 2. exercise_records · 승인된 한 번의 종목 수행
+
+| 필드 | 제약 및 의미 |
+|---|---|
+| owner text, record_id uuid, session_id uuid | PK(owner,record_id), FK(owner,session_id) → workout_sessions. native의 record_id는 초안에서 서버가 발급한 수행 ID다. 세션 이동 금지. 같은 종목의 별도 수행은 새 ID다. |
+| exercise_id text NULL, exercise_name text NOT NULL | 확인된 안정 ID만 사용한다. 현재 명칭·별칭·legacy_name은 매핑 근거이며 미해결 시 ID는 NULL이다. 표시명 원문과 당시 분류 버전은 별도 보존한다. 이름에 UNIQUE 금지. |
+| slot_id, equipment_id, equipment_label text NULL | 당시 루틴 위치와 선택지를 구분한다. 신규 기구 선택 시 슬롯 필수, 당시 버전의 허용 목록과 대조. 브랜드·기구 유형은 키가 아니다. 과거 미지정/제거된 선택지도 유지한다. |
+| actual_order integer NULL, planned_order integer NULL | 실제 순서는 사용자가 확인한 양의 순번만 저장한다. 실제값이 있을 때만 UNIQUE(owner,session_id,actual_order). 계획은 버전 스냅샷 기준이다. 승인 순서와 화면 배열로 실제 순번을 추측하지 않는다. |
+| batch_id uuid, committed_at timestamptz, payload_digest | 신규 승인마다 서버가 batch_id를 정해 결과와 수행에 함께 기록한다. 여러 종목이 같은 묶음일 수 있다. 토큰 원문은 수행에 두지 않는다. 원본 기구의 confirmed_at은 보존하고 일반 과거 행의 미상은 NULL이다. |
+| origin, memo, bodyweight, raw_ref | drive-import 등 원출처 및 메모, 맨몸 true/false/미상 보존. 기존 JSONB·표시 문자열·원본 셀은 부모의 원본 FK로 읽어 복제 최소화. 새 기록은 메모와 표시에 필요한 원값을 보존한다. 삭제 전 원본 의존 속성을 별도 무손실 이관한다. |
+
+### 3. set_records · 종목 안에서 순번으로 식별
+
+| 필드 | 값과 제약 |
+|---|---|
+| owner, record_id, set_no | 복합 PK. 앞 두 열은 부모를 참조한다. set_no는 1부터 누락 없이 원래 배열 순서를 따른다. 세트별 편집 중인 초안 ID와 구분한다. |
+| unit_state | kg / lb / unspecified 필수. 원 단위를 각 세트에 전달하고 미기재를 kg으로 바꾸지 않는다. v1 호환 입력은 한 수행 안에서 같은 단위만 허용한다. |
+| reps | 원본 반복수 정수. 배열 순서·길이를 기준으로 행을 생성한다. |
+| load | 원래 단위의 음이 아닌 numeric 또는 NULL. 0, 수치 미기록, 맨몸을 구분하고 원문 표시는 원본에서 유지한다. |
+| 집계 | 세트 수와 연속성은 트랜잭션 내부 및 이전 대조에서 확인한다. 저장된 원본에 없는 추가 세트를 생성하지 않는다. |
+
+예를 들어 원문 `weights=["35","30","30"]`, `reps=[10,9,8]`, unit=kg이면 순서대로 (1,35,10), (2,30,9), (3,30,8)이다. 과거 단일 `weight="35"`와 반복 세 개라면 35를 세 번 대응시킨다. weights가 존재하지만 길이가 달라 해석이 불가능한 행은 세트를 잘라내지 않고 대조 오류로 남긴다. 원본의 미기재 단위는 변환하지 않는다. [진행 분석](../../../../workout-mcp/backend/progress.py)과 [점검 비교군](../../../../workout-mcp/backend/routine_review_metrics.py)의 기존 처리 결과를 각 경로별로 검사한다.
+
+세트의 식별자는 (owner,record_id,set_no)로 충분하다. FK 삭제 제한, set_no ≥ 1, reps 필수, load는 유한값만 허용한다. 신규 입력의 범위는 기존 검증기를 따른다. 과거 범위 밖 값은 삭제하지 않고 변환 문제 여부를 분리한다. 수행 1건의 세트 1개 이상·연속성, 기대 개수는 확정 트랜잭션 내 검증한다. 부분 실패 시 빈 수행이 남지 않는다.
+
+### 세션이 추가돼도 살아야 하는 참조
+
+- 전체 소유자 키를 포함하는 복합 FK를 사용한다. 수행의 세션, 세트의 수행, 양수 루틴 버전은 ON DELETE RESTRICT로 유지한다. 기존 JSON 내부의 슬롯·기구·종목 참조는 SQL FK처럼 표시하지 않고 버전별 서비스 검증으로 처리한다.
+- 원본 키 재사용은 소유자·출처·네이티브 키·내용 대조가 모두 일치할 때만 허용한다. 기존 행이 변경되면 백필을 중지하고 재대조한다. source_kind와 원본 키를 고정하고 초안·세션 ID를 토큰 대용으로 사용하지 않는다.
+- 실제 순번은 세션 전체에서 유일하다. B를 먼저 승인하고 A를 나중에 승인해도 실제 순서가 A→B라면 2, 1을 그대로 허용한다. 승인을 위해 최종 세션 순번의 연속성을 강제하지 않는다.
+- 향후 공통 카탈로그는 (catalog_version,exercise_id), 근육 연결은 (catalog_version,exercise_id,muscle_id,role), 사용자 목표는 (owner,goal_revision)을 키 후보로 둔다. 목표 이력이 도입되기 전에는 당시 목표 세트·반복·휴식이 확정 루틴 버전에서 복원 가능한 경우에만 사용한다. 별도 장비 테이블로 바뀌더라도 과거 슬롯과 선택지 ID를 재사용하지 않는다.
+
+### 4. 기존 저장소 확장과 관리 상태
+
+- drafts.id는 신규만 `v2:<session_id>`를 사용한다. 소유자와 연결된 open 세션을 검증한다. v1 원문·revision은 유지한다. 날짜 키를 자동 변환하지 않는다. 초안의 입력 세트 ID와 확정 세트 키는 분리한다.
+- confirmations의 기존 PK와 만료·결과를 재사용한다. 신규 payload는 형식 버전·세션·세션 revision·초안 ID/revision·루틴 참조·선택한 수행 ID/값 지문·batch_id를 고정한다. 결과에 저장 ID와 확정 후 revision을 담는다. 원본 토큰을 외부에 기록하지 않는다.
+- v2 초안의 별도 수행 추가는 서버가 클라이언트 임시 키와 발급 ID의 대응을 초안에 유지한다. 동일 저장 재전송으로 ID를 새로 발급하지 않는다. 기존 v1 경로가 v2 ID를 직접 수정하지 못하도록 접두사·소유권·버전을 검증한다. 종료·취소 시 동일 잠금 안에서 잔여 입력과 revision을 재검사한다.
+- 기존 루틴 제안 토큰은 여전히 기록 확정과 분리한다. 신규 세션 변경으로 과거 점검 지문이 달라지면 새 미리보기는 stale 검증, 이미 발급된 동일 요청은 원래 TTL·취소·적용 계약을 따른다.
+- 관리 전용 migration_versions(version PK,checksum,applied_at), migration_progress(owner,source_kind PK 조합,버전,커서,상태,대조 건수) 및 계정별 단일 쓰기 모드(owner PK,mode,epoch)를 제안한다. 모드 갱신과 쓰기는 같은 owner 잠금 아래 수행한다. 관리 로그는 오류 종류·합계만 남긴다.
+
+### 5. 단계별 운영 상태와 읽기 기준
+
+이전 도구에는 작업 버전·체크섬과 계정/원본별 완료 위치, 결과 건수, 오류 분류, 현재 조회 허용 상태가 필요하다. 서버 전용 관리 영역에 두고 실행 이력의 공개 출력에는 계정 키·메모·토큰을 제외한다. 상태는 원본 읽기 → 채우는 중 → 대조 완료 → 신규 읽기 순서다. 세션 쓰기 활성화 전만 원본 복귀가 가능하다. 이후에는 세션 지원 버전으로 복구한다. 중단된 묶음은 동일 키로 재시작한다.
+
+| 기능 | 지켜야 할 읽기 기준 |
+|---|---|
+| 지난 기록·오늘 목표 | 일반 이력은 기존 계정·종목명, 기구 이력은 계정·슬롯·기구 키 순으로 조회한다. 현재 루틴 하나로 과거 이력을 잘라내지 않는다. |
+| 마지막 운동일 | 서울 기준 오늘 이하의 일반·기구·신규 세션 확정 수행을 루틴별로 합친다. 일반 행 중 drive-import는 제외한다. 미저장 초안과 미래 날짜도 제외한다. |
+| 루틴 점검 | 최근 완료 8주와 이번 주 자료에 선택 루틴의 과거 비교 이력을 더한다. 원본 두 행이 동일 루틴·날짜·명시된 슬롯·기구를 공유하면 점검에서는 기구 원본을 우선한다. 기구 미지정 행은 별개다. 물리 행은 모두 보존한다. |
+| 목표와 계획 | 주간 계획 횟수와 실제 운동일은 각각 세션·날짜 단위다. 계획 순서를 실제 수행 순서로 추정하지 않는다. 계획 세트 1~5와 일반 기록 입력 1~20세트도 구분한다. |
+| 승인 | 기록 저장과 루틴 제안은 별도 토큰이다. 계정별 잠금과 버전 검사, 같은 선택 재시도, 취소와 승인 경합 처리, 이미 적용된 결과 재사용을 유지한다. 원본 확인 토큰 TTL을 다시 시작하지 않는다. |
+
+필수 인덱스는 PK·UNIQUE와 수행의 (owner, session_id, record_id)다. 추가 후보는 세션의 (owner, workout_date DESC, started_at DESC, session_id), 수행의 (owner, exercise_id)와 (owner, slot_id, equipment_id)다. 여러 주 집계에 쓰는 (owner, workout_date)와 최근 이력 정렬용 인덱스의 추가는 실행 계획으로 판정한다. 도입 전에 같은 데이터로 기존 SQL과 후보의 결과·지연·쓰기 비용을 비교한다.
+
+## 후속 기능이 요구하는 관계
+
+아래는 확장 시 참조할 논리 모델이다. 세션·수행·세트는 이번 기본 설계에 포함한다. 종목·목표의 DB 관리 시점은 기능별 확장 단계로 분리한다.
+
+| 도입 계기 | 데이터 단위와 관계 | 이전 자료 처리 |
+|---|---|---|
+| 종목 분류를 DB에서 관리할 때 | 공통 exercise_id에 버전별 대표명·동작·기구 유형, 주동근/보조근 목록과 확인된 별칭을 연결한다. 개인 별칭과 사용자 정의 종목은 owner 범위를 갖는다. 개별 장비는 owner·slot_id·equipment_id로 조회한다. | 과거 이름은 표시에 남기고, 연결이 불명확하면 exercise_id를 비운다. 머신 2개를 프리웨이트와 머신의 혼합으로 해석하지 않는다. |
+| 목표·주간 계획을 기억할 때 | 계정별 목표 revision과 유효기간, 우선 부위, 주간 계획 항목의 루틴·빈도, 확정 여부를 분리한다. 계획에 요일이 있는 경우에만 날짜 배치를 계산한다. | 과거 점검 요청을 현재 목표로 자동 저장하지 않는다. 활성 기간 중복과 계획 미입력·0회의 의미를 구분한다. |
+| 이름 있는 프리셋을 저장할 때 | owner·preset_id별 표시명과 불변 preset_revision 구성본을 관리한다. 활성화는 기존 routine version을 추가하고 저장본 버전과 연결한다. | v0과 기존 모든 버전의 복원 계약을 유지한다. 저장본 이름 변경이 과거 운동의 귀속을 바꾸지 않는다. |
+| 운동 후 평가와 과학 근거 이력을 재현할 때 | 분석 기준일, 입력 근거의 버전·관찰 기간, 추천 정책 버전과 공개 문헌 ID를 참조한다. 보관 승인이 난 최소 항목만 계정별로 저장한다. | 기존 단기 승인 상태는 별도로 만료시킨다. 원본 모델 응답과 실제 계정 자료를 실험 로그에 복제하지 않는다. |
+
+## 관련 회귀 근거
+
+[기구 분리와 동시 확정](../../../../workout-mcp/tests/test_equipment.py) · [마지막 운동일](../../../../workout-mcp/tests/test_joined_equipment_dates.py) · [Drive 충돌](../../../../workout-mcp/tests/test_drive_import.py) · [중량 배열과 추세](../../../../workout-mcp/tests/test_progress.py) · [점검의 표본 및 재전송](../../../../workout-mcp/tests/test_routine_review_regressions.py) · [승인 경합](../../../../workout-mcp/tests/test_routine_review_selection.py) · [계정 분리](../../../../workout-mcp/tests/test_hosted_demo.py)
