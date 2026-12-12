@@ -8,6 +8,7 @@ from uuid import uuid4
 
 from psycopg.types.json import Jsonb
 
+from .write_boundary import write
 from . import routines
 from .agent_engine import REQUEST_SECONDS
 from .neon_service import NeonWorkoutService
@@ -115,12 +116,8 @@ class RoutineReviewService:
             if self.recheck_before_store and self.store.snapshot(connection, owner, routine) != snapshot:
                 raise ReviewError(409, 'stale_review')
             # Keep an expired report for the remainder of its outstanding token's cancellation window.
-            connection.execute("DELETE FROM workout_private_routine_reviews "
-                               "WHERE owner=%s AND expires_at < clock_timestamp() - interval '15 minutes'", (owner,))
-            connection.execute(
-                'INSERT INTO workout_private_routine_reviews (owner,id,routine,fingerprint,candidates) '
-                'VALUES (%s,%s,%s,%s,%s)', (owner, aid, routine, _fingerprint(snapshot), Jsonb(patches)),
-            )
+            write(connection, 'expire_reviews', (owner,))
+            write(connection, 'review', (owner, aid, routine, _fingerprint(snapshot), Jsonb(patches)))
         return {**report, 'analysis_id': aid, 'candidates': scoped,
                 'base_version': snapshot['base_version'], 'selection_revision': 0}
 
@@ -190,16 +187,9 @@ class RoutineReviewService:
                     raise ReviewError(400, 'invalid_review_selection')
                 output = self._preview(connection, snapshot, patches, limit)
             if token:
-                connection.execute(
-                    'DELETE FROM workout_private_routine_proposals WHERE owner=%s AND token=%s AND applied_version IS NULL',
-                    (owner, token),
-                )
+                write(connection, 'cancel', (owner, token))
             output['selection_revision'] = current + 1
-            connection.execute(
-                'UPDATE workout_private_routine_reviews SET revision=%s,last_command=%s,last_response=%s '
-                'WHERE owner=%s AND id=%s',
-                (current + 1, Jsonb(command), Jsonb(output), owner, analysis_id),
-            )
+            write(connection, 'selection', (current + 1, Jsonb(command), Jsonb(output), owner, analysis_id))
             return output
 
     def _preview(self, connection, snapshot, patches, limit):

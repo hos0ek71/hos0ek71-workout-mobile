@@ -33,6 +33,11 @@ class ReviewStore:
         self.workout = workout
 
     def initialize(self):
+        if self.workout.service_dsn:
+            # Active schemas are installed offline. Runtime logins never issue DDL.
+            with self.workout.runtime() as connection:
+                connection.execute('SELECT id FROM workout_private_routine_reviews LIMIT 0')
+            return
         with self.workout.connect() as connection:
             connection.execute('SELECT pg_advisory_xact_lock(87880001)')
             connection.execute(
@@ -54,7 +59,7 @@ class ReviewStore:
     def transaction(self, deadline, *, read_only=False):
         owner = owner_key()
         try:
-            with self.workout.connect() as connection:
+            with self.workout.runtime() as connection:
                 if read_only:
                     connection.execute('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY')
                 self.workout._agent_statement_timeout(connection, deadline)
@@ -82,7 +87,8 @@ class ReviewStore:
         # algorithm follows the weight segment backwards from its last session.
         names = sorted({name for ex in selected['exercises'] for name in (ex['name'], ex.get('legacy_name')) if name})
         slots = [ex['slot_id'] for ex in selected['exercises'] if ex.get('slot_id')]
-        rows = connection.execute(
+        from . import session_migration
+        rows = session_migration.read_query(connection,
             'SELECT routine, exercise, workout_date, slot_id, equipment_id, '
             "jsonb_strip_nulls(jsonb_build_object('reps',record->'reps','weights',record->'weights',"
             "'weight',record->'weight','unit',record->'unit','bodyweight',record->'bodyweight',"
@@ -107,5 +113,9 @@ class ReviewStore:
                 # Unspecified and two different equipment options can all be legitimate on one day.
                 identity = (rid, recorded_day, name)
             records[identity] = item
+        if session_migration.reading(connection):
+            from .session_history import review_rows
+            for i,item in enumerate(review_rows(connection,owner,routine,day,start,names)):
+                records[('session',i)]=item
         return {'routine': routine, 'today': day.isoformat(), 'base_version': version,
                 'routines': public, 'records': list(records.values())}

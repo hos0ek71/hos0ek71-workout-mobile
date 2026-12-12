@@ -121,10 +121,30 @@ def tracks(exercise, routine_id, rows, today, version, *, include_comparison=Fal
                       'mass' if record.get('unit') in ('kg', 'lb') else 'unspecified')
         by_track[(option or '', unit_class, row.get('routine_version') is not None)].append(row)
     series = []
-    for (option, unit_class, version_known), records in sorted(by_track.items()):
+    groups=[]
+    from .session_history import daily_groups,track
+    for key, records in sorted(by_track.items()):
+        native=[r for r in records if 'session_group' in r]
+        if not native:
+            groups.append((key,records,len(records),{},None))
+            continue
+        native=[r for r in native if all(r['target'][k]==exercise[k] for k in r['target'])]
+        excluded[key[0] or None]+=len(records)-len(native)
+        if not native:continue
+        overall=track(native,today)
+        def sample(row):
+            return progress.Session(row['date'], row['record'], exercise['sets'], exercise['reps_min'], exercise['reps_max'])
+        counts=Counter(sample(r).key for r in native)
+        for block in daily_groups(native,exercise):
+            representatives=[values[0] for _,values in block]
+            ties={values[0]['date']:values for _,values in block}
+            step=overall.get('assessment') if overall['status']=='weight_up' and representatives[-1]['date']==overall['last'] else None
+            groups.append((key,representatives,counts[sample(representatives[0]).key],ties,step))
+    for (option, unit_class, version_known), records,observations,ties,step in groups:
         records.sort(key=lambda r: r['date'])
         current = progress.analyze(exercise['name'], records, exercise['sets'], exercise['reps_min'],
                                    exercise['reps_max'], today, detail=True)
+        if step:current['status']=step
         latest = current['sessions'][-1]
         window_start = progress.comparison_start(date.fromisoformat(latest['date'])).isoformat()
         segment = [s for s in current['sessions'] if latest['segment'] is not None
@@ -142,6 +162,15 @@ def tracks(exercise, routine_id, rows, today, version, *, include_comparison=Fal
                        'three_at_top': len(tops) >= 3 and all(tops[-3:]),
                        'three_extra': len(segment) >= 3 and all(len(s['reps']) > exercise['sets']
                                                                for s in segment[-3:])})
+        if ties:
+            # A tied best total supports a target increase only by unanimous evidence.
+            recent=[r for s in segment[-3:] for r in ties[s['date']]]
+            series[-1]['three_at_top']=len(segment)>=3 and all(all(n>=exercise['reps_max'] for n in r['record']['reps'][:exercise['sets']]) for r in recent)
+            series[-1]['three_extra']=len(segment)>=3 and all(len(r['record']['reps'])>exercise['sets'] for r in recent)
+            series[-1].update(observations=observations,daily=True)
+            if unit_class=='unspecified':
+                series[-1].update(status='collecting',label='단위 미지정',detail='단위 확인 필요',comparable_samples=0)
+                segment=[]
         if include_comparison:
             # Same segment/window as progress._status; a new-weight event is not
             # evidence of a decline against sessions at the previous weight.

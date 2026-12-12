@@ -1,0 +1,1572 @@
+{
+  "schema_version": 1,
+  "task_id": "WO-DB-01",
+  "spec_path": "docs/tasks/workout-session-records.md",
+  "base_sha": "b94c984f4ac0394fb8f6263f369b56b03530c974",
+  "requirements": [
+    {
+      "id": "AC-1",
+      "description": "동일 계정 연속 사용과 타 계정 격리"
+    },
+    {
+      "id": "AC-2",
+      "description": "일반·기구 원본 키별 유일성 및 기존 중복 규칙"
+    },
+    {
+      "id": "AC-3",
+      "description": "세트 순서와 수치·미상 상태 보존 및 손상 탐지"
+    },
+    {
+      "id": "AC-4",
+      "description": "초안·승인·루틴 버전의 상태 전이 보존"
+    },
+    {
+      "id": "AC-5",
+      "description": "마지막 운동일·수행 추세·점검·목표의 이전 전후 동등성"
+    },
+    {
+      "id": "AC-6",
+      "description": "이전 재개·동시 저장·복귀의 무손실 검증"
+    },
+    {
+      "id": "AC-7",
+      "description": "합성 환경 격리와 개인정보 외부 전송 차단"
+    },
+    {
+      "id": "AC-8",
+      "description": "스키마 재실행 및 선택 기능 장애 격리"
+    },
+    {
+      "id": "AC-9",
+      "description": "세션·수행·세트의 귀속과 원본 보존"
+    },
+    {
+      "id": "AC-10",
+      "description": "종목별 누적 승인과 종료의 원자성"
+    },
+    {
+      "id": "AC-11",
+      "description": "세션별 이력과 날짜 기반 장기 판단 분리"
+    },
+    {
+      "id": "AC-12",
+      "description": "전환 이후 복구 및 세 플랫폼 호환"
+    }
+  ],
+  "categories": {
+    "normal": {
+      "applicability": "applicable",
+      "reason": "기존 운동 조회와 확정 저장 결과 유지"
+    },
+    "boundary": {
+      "applicability": "applicable",
+      "reason": "세트·반복·기간·만료 경계 보호"
+    },
+    "data_quality": {
+      "applicability": "applicable",
+      "reason": "단위 미상·기구 혼재·손상 자료를 구분"
+    },
+    "invalid_input": {
+      "applicability": "applicable",
+      "reason": "잘못된 값 및 충돌 거절"
+    },
+    "authorization": {
+      "applicability": "applicable",
+      "reason": "발급자·계정·발급 기능별 권한"
+    },
+    "state_transition": {
+      "applicability": "applicable",
+      "reason": "초안·버전·승인·전환 상태"
+    },
+    "idempotency": {
+      "applicability": "applicable",
+      "reason": "중복 저장·백필·재실행 방지"
+    },
+    "concurrency": {
+      "applicability": "applicable",
+      "reason": "같은 계정의 쓰기와 승인 경합"
+    },
+    "failure_recovery": {
+      "applicability": "applicable",
+      "reason": "응답 유실·이전 재개·복귀"
+    },
+    "feature_isolation": {
+      "applicability": "applicable",
+      "reason": "점검 오류와 개발용 인증 격리"
+    },
+    "regression": {
+      "applicability": "applicable",
+      "reason": "기존 Python·웹·MCP 동작 보호"
+    },
+    "external_services": {
+      "applicability": "applicable",
+      "reason": "외부 전송 및 운영 연결 시도 감시"
+    }
+  },
+  "test_cases": [
+    {
+      "id": "TC-1",
+      "requirements": [
+        "AC-1"
+      ],
+      "categories": [
+        "normal",
+        "authorization",
+        "regression"
+      ],
+      "type": "integration",
+      "precondition": "합성 발급자와 주체가 같은 두 인증 채널",
+      "input": "웹에서 확정한 운동과 미완료 초안",
+      "action": "MCP에서 재조회",
+      "expected": "동일 owner의 기록과 revision 일치",
+      "side_effects": "조회로 신규 저장 0",
+      "required": true,
+      "red_expectation": "baseline_protection"
+    },
+    {
+      "id": "TC-2",
+      "requirements": [
+        "AC-1"
+      ],
+      "categories": [
+        "authorization",
+        "invalid_input"
+      ],
+      "type": "integration",
+      "precondition": "주체가 같고 발급자가 다른 A/B 또는 같은 발급자의 다른 주체",
+      "input": "A의 원본·조회 ID·승인 토큰",
+      "action": "B의 권한으로 조회·승인 및 교차 FK 삽입 시도",
+      "expected": "타 계정 자료 비노출 및 교차 참조 거절",
+      "side_effects": "A/B 변동 0",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-3",
+      "requirements": [
+        "AC-2"
+      ],
+      "categories": [
+        "normal",
+        "idempotency",
+        "invalid_input"
+      ],
+      "type": "integration",
+      "precondition": "같은 날짜와 일반 종목명",
+      "input": "동일 record와 반복수만 다른 record, 서로 다른 루틴",
+      "action": "각각 재저장 시도",
+      "expected": "동일 값은 중복, 다른 값은 충돌",
+      "side_effects": "원본과 조회 부모 각각 1행",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-4",
+      "requirements": [
+        "AC-2"
+      ],
+      "categories": [
+        "boundary",
+        "normal",
+        "data_quality"
+      ],
+      "type": "integration",
+      "precondition": "같은 날 하이로우 미지정 1건과 동일 슬롯 기구 A/B",
+      "input": "서로 다른 기구 두 건을 별도 확인",
+      "action": "하루 이력과 점검 대조",
+      "expected": "기구별 2건과 미지정 1건, 해당 부위 실제 운동일 1일",
+      "side_effects": "부모 3행, 원본 귀속 유지",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-5",
+      "requirements": [
+        "AC-2"
+      ],
+      "categories": [
+        "idempotency",
+        "concurrency"
+      ],
+      "type": "integration",
+      "precondition": "같은 날짜·슬롯·기구",
+      "input": "동일 값 동시 승인과 라벨만 바꾼 재전송",
+      "action": "동시 트랜잭션 두 개와 후속 중복 검사",
+      "expected": "숫자·단위·맨몸 값이 같으면 중복으로 처리",
+      "side_effects": "기구 원본과 파생 세트 한 벌만 존재",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-6",
+      "requirements": [
+        "AC-3"
+      ],
+      "categories": [
+        "normal",
+        "data_quality"
+      ],
+      "type": "integration",
+      "precondition": "일반 기록 두 건",
+      "input": "35/30/30kg 10/9/8회, 단일 weight 35와 같은 반복 배열",
+      "action": "각각 조회 구조로 변환",
+      "expected": "순서별 35/30/30과 35/35/35",
+      "side_effects": "부모 2개, 자식 6개, 원문 유지",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-7",
+      "requirements": [
+        "AC-3"
+      ],
+      "categories": [
+        "data_quality",
+        "regression"
+      ],
+      "type": "integration",
+      "precondition": "서로 다른 날짜의 기록",
+      "input": "kg, lb, 단위 없음, 맨몸 0, 중량 미기록",
+      "action": "변환 후 표시 및 추세 비교",
+      "expected": "미상은 미상, 0과 NULL 구분, 기존 단위별 계산 일치",
+      "side_effects": "소급 단위 보정 0",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-8",
+      "requirements": [
+        "AC-3"
+      ],
+      "categories": [
+        "boundary",
+        "invalid_input"
+      ],
+      "type": "integration",
+      "precondition": "합성 서버와 빈 날짜별 입력",
+      "input": "계획 세트 0/1/5/6, 기록 세트 0/1/20/21, 반복 0/1/500/501",
+      "action": "다른 필드를 유효하게 고정하고 각 경계로 검증",
+      "expected": "계획 1~5, 기록 1~20, 반복 1~500만 허용",
+      "side_effects": "잘못된 입력은 신규 확정 및 토큰 0",
+      "required": true,
+      "red_expectation": "baseline_protection"
+    },
+    {
+      "id": "TC-9",
+      "requirements": [
+        "AC-3"
+      ],
+      "categories": [
+        "invalid_input",
+        "data_quality",
+        "failure_recovery"
+      ],
+      "type": "integration",
+      "precondition": "기존 합성 기록에 손상 행 포함",
+      "input": "중량 두 개, 반복 세 개",
+      "action": "백필과 대조",
+      "expected": "길이 불일치로 해당 계정 전환 보류",
+      "side_effects": "원본 변경 및 해당 행 부분 반영 0",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-10",
+      "requirements": [
+        "AC-4"
+      ],
+      "categories": [
+        "concurrency",
+        "state_transition"
+      ],
+      "type": "integration",
+      "precondition": "두 화면에서 같은 초안 revision 3",
+      "input": "기구 A/B의 각 초안과 미배정 값",
+      "action": "먼저 저장한 뒤 다른 화면에서 이전 revision으로 저장",
+      "expected": "한 화면만 revision 4, 다른 쓰기 거절",
+      "side_effects": "보존 종목·기구별 값 덮어쓰기 0",
+      "required": true,
+      "red_expectation": "baseline_protection"
+    },
+    {
+      "id": "TC-11",
+      "requirements": [
+        "AC-4"
+      ],
+      "categories": [
+        "boundary",
+        "idempotency",
+        "state_transition"
+      ],
+      "type": "integration",
+      "precondition": "고정한 DB 트랜잭션 시각과 미사용 기록 토큰",
+      "input": "생성 후 15분 직전·정각·직후 및 이미 완료한 토큰",
+      "action": "각각 독립적으로 승인하고 응답 재요청",
+      "expected": "현행 기록 저장 기준 정각까지 유효, 이후 미사용 거절, 완료 결과 재사용",
+      "side_effects": "유효한 토큰별 한 번만 확정",
+      "required": true,
+      "red_expectation": "baseline_protection"
+    },
+    {
+      "id": "TC-12",
+      "requirements": [
+        "AC-4"
+      ],
+      "categories": [
+        "state_transition",
+        "authorization",
+        "regression"
+      ],
+      "type": "integration",
+      "precondition": "파일 v0과 계정 v1/v2 및 서로 다른 출처 제안",
+      "input": "v1 복원, 오래된 제안, 비활성 기능 토큰, 타 경로 토큰",
+      "action": "승인 후 동일 복원 재시도",
+      "expected": "복원은 v3 한 건, 잘못된 경로와 오래된 미적용 제안 거절",
+      "side_effects": "v0~2와 기존 이력 불변",
+      "required": true,
+      "red_expectation": "baseline_protection"
+    },
+    {
+      "id": "TC-13",
+      "requirements": [
+        "AC-4"
+      ],
+      "categories": [
+        "state_transition",
+        "failure_recovery",
+        "concurrency"
+      ],
+      "type": "integration",
+      "precondition": "유효한 점검과 후보 A/B",
+      "input": "선택 A 미리보기 유실 후 기록 추가, 같은 revision 재시도 및 승인·취소 경합",
+      "action": "동일 요청 복구 후 두 처리 순서를 각각 재현",
+      "expected": "유효한 동일 토큰 회수, 먼저 확정된 결과만 유효",
+      "side_effects": "선택 밖 B 적용 0, 새 버전 최대 1개",
+      "required": true,
+      "red_expectation": "baseline_protection"
+    },
+    {
+      "id": "TC-14",
+      "requirements": [
+        "AC-5"
+      ],
+      "categories": [
+        "boundary",
+        "data_quality",
+        "regression"
+      ],
+      "type": "integration",
+      "precondition": "서울 기준 오늘 D",
+      "input": "D-2 일반, D-1 기구, D Drive, D+1 일반, 미확정 초안",
+      "action": "서울 자정 전후 기준일을 고정해 마지막 운동일 비교",
+      "expected": "D 기준 D-1, D+1 기준 D+1, Drive는 별도 출처 유지",
+      "side_effects": "조회로 확정 행 증가 0",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-15",
+      "requirements": [
+        "AC-5"
+      ],
+      "categories": [
+        "boundary",
+        "regression",
+        "data_quality"
+      ],
+      "type": "integration",
+      "precondition": "여섯 번의 같은 중량 기록 일부가 최근 완료 8주 밖에 존재",
+      "input": "마지막 운동일 기준 42일 내 36→27회 중앙값 표본",
+      "action": "기존 진행 분석·점검과 새 조회를 비교",
+      "expected": "수행 감소와 표본 6회 유지, 주간 집계 경계 별도",
+      "side_effects": "목표·계획 휴식·실제 기록 불변",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-16",
+      "requirements": [
+        "AC-5"
+      ],
+      "categories": [
+        "regression",
+        "normal",
+        "state_transition"
+      ],
+      "type": "integration",
+      "precondition": "명시적 슬롯과 장비가 같은 일반 과거 사본 및 기구 원본",
+      "input": "같은 계정·루틴·날짜·슬롯·기구, 다른 중량",
+      "action": "점검 전후 동일 자료로 조회 경로 전환 및 선택 재검증",
+      "expected": "점검에서 기구 원본 1회 반영, 여섯 축·근거 지문·오늘 목표 동일",
+      "side_effects": "실제 원본 양쪽 보존, 승인 전 버전 변경 0",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-17",
+      "requirements": [
+        "AC-6"
+      ],
+      "categories": [
+        "failure_recovery",
+        "idempotency"
+      ],
+      "type": "integration",
+      "precondition": "2행 묶음의 합성 원본 5건",
+      "input": "두 번째 묶음 중 실패, 재시작 후 전수 재실행",
+      "action": "체크포인트와 부모·세트 대조",
+      "expected": "첫 2건만 커밋 후 재개하여 5건 완성",
+      "side_effects": "재실행 추가 0, 원본 덮어쓰기 0",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-18",
+      "requirements": [
+        "AC-6"
+      ],
+      "categories": [
+        "concurrency",
+        "idempotency"
+      ],
+      "type": "integration",
+      "precondition": "커서가 어제까지 진행됨",
+      "input": "지난주 날짜의 새 확정과 동일 키 백필 경합",
+      "action": "두 처리 순서와 최종 양방향 대조",
+      "expected": "과거 날짜 추가분도 포함, 키별 1건",
+      "side_effects": "부분 세트·타 계정 영향·누락 0",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-19",
+      "requirements": [
+        "AC-6"
+      ],
+      "categories": [
+        "failure_recovery",
+        "regression"
+      ],
+      "type": "integration",
+      "precondition": "조회 전환 완료",
+      "input": "새 경로에서 확정, 기존 버전 복귀 후 추가 확정과 초안 수정",
+      "action": "다시 신규 경로 진입 전 재대조",
+      "expected": "기존 읽기에서 두 기록 보임, 재대조 완료 후 동일 결과",
+      "side_effects": "신규 기록과 초안 보존, 기존 토큰 중복 적용 0",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-20",
+      "requirements": [
+        "AC-6"
+      ],
+      "categories": [
+        "failure_recovery",
+        "concurrency"
+      ],
+      "type": "integration",
+      "precondition": "승인 대기 일반·기구 혼합 요청",
+      "input": "새 세트 삽입 도중 오류",
+      "action": "전체 롤백과 동일 유효 토큰 재시도",
+      "expected": "오류 시 원본·조회·결과 모두 미반영, 재시도에서 모두 반영",
+      "side_effects": "확정 한 벌, 결과 한 건",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-21",
+      "requirements": [
+        "AC-7"
+      ],
+      "categories": [
+        "external_services",
+        "feature_isolation",
+        "authorization"
+      ],
+      "type": "integration",
+      "precondition": "합성 소켓 DB와 차단된 네트워크",
+      "input": "운영 앱에 개발 인증 입력, 합성 앱에 임의 DB 설정",
+      "action": "각 진입점과 연결 대상 검사",
+      "expected": "운영 우회 거절 및 격리 조건 위반 시 중단",
+      "side_effects": "실제 DB·모델·유료 요청 0",
+      "required": true,
+      "red_expectation": "baseline_protection"
+    },
+    {
+      "id": "TC-22",
+      "requirements": [
+        "AC-7"
+      ],
+      "categories": [
+        "external_services",
+        "regression"
+      ],
+      "type": "integration",
+      "precondition": "표식이 있는 합성 메모·소유자·토큰",
+      "input": "이전 오류 및 점검 요청",
+      "action": "모의 전송과 공개 실행 보고서 캡처",
+      "expected": "오류 집계만 존재, 표식 미노출",
+      "side_effects": "원문·개인 지표 외부 송신 0",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-23",
+      "requirements": [
+        "AC-8"
+      ],
+      "categories": [
+        "idempotency",
+        "invalid_input",
+        "concurrency"
+      ],
+      "type": "integration",
+      "precondition": "빈 합성 DB 및 기존 구조 DB",
+      "input": "동일 버전 중복 실행, 같은 버전의 다른 체크섬",
+      "action": "두 작업자의 동시 적용과 재시도",
+      "expected": "동일 변경은 한 번, 불일치 중단",
+      "side_effects": "기존 원본·권한 변경 0",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-24",
+      "requirements": [
+        "AC-8"
+      ],
+      "categories": [
+        "feature_isolation",
+        "failure_recovery",
+        "regression"
+      ],
+      "type": "integration",
+      "precondition": "점검 테이블 미설치 또는 초기화 장애",
+      "input": "기본 운동 저장과 루틴 조작",
+      "action": "이전 대조 및 기존 API 실행",
+      "expected": "점검 상태를 구분하고 기본 기능 정상",
+      "side_effects": "점검 오류로 인한 기본 자료 손상 0",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-25",
+      "requirements": [
+        "AC-9"
+      ],
+      "categories": [
+        "normal",
+        "regression"
+      ],
+      "type": "integration",
+      "precondition": "서울 12월 12일 PUSH B",
+      "input": "S1 08시 35×10·30×9, S2 19시 30×12·30×10 kg 벤치 (각 시작 직후 실제 수행 시각도 08:05, 19:05로 확인)",
+      "action": "각각 미리보기·승인·종료 후 재조회",
+      "expected": "세션 2, 수행 2, 세트 4, 반복 41, 1280kg·회, 운동일 1, 최신 S2",
+      "side_effects": "아침 기록 변경 0",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-26",
+      "requirements": [
+        "AC-9"
+      ],
+      "categories": [
+        "idempotency",
+        "invalid_input"
+      ],
+      "type": "integration",
+      "precondition": "동일 owner",
+      "input": "시작 키 K와 같은 입력, K와 다른 루틴, 새 키 J와 K 원래 입력",
+      "action": "시작 응답 유실 후 동시 재시도하고 J로 새 운동 시작",
+      "expected": "K는 원래 세션 반환, 다른 루틴은 충돌, J는 별도 세션",
+      "side_effects": "부모 총 2개",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-27",
+      "requirements": [
+        "AC-9"
+      ],
+      "categories": [
+        "authorization",
+        "invalid_input"
+      ],
+      "type": "integration",
+      "precondition": "서로 다른 issuer의 같은 subject",
+      "input": "타인 세션·수행·세트·초안·토큰 및 존재하지 않는 부모",
+      "action": "조회·저장·종료 시도와 격리 DB FK 위반 삽입",
+      "expected": "교차 접근 전부 차단, 고아 참조 거절",
+      "side_effects": "원 소유자 행·revision 변화 0",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-28",
+      "requirements": [
+        "AC-9"
+      ],
+      "categories": [
+        "data_quality",
+        "boundary"
+      ],
+      "type": "integration",
+      "precondition": "동일 세션과 종목",
+      "input": "서로 다른 수행 ID, 순번 0·1·중복 1·누락, 빈 세트",
+      "action": "개별 확정 및 부정 입력 시도",
+      "expected": "서로 다른 수행 보존, 세트 번호 0·중복·공백·빈 수행 거부, 실제 순서는 NULL 허용",
+      "side_effects": "실패한 묶음의 신규 행 0",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-29",
+      "requirements": [
+        "AC-9"
+      ],
+      "categories": [
+        "data_quality",
+        "regression"
+      ],
+      "type": "integration",
+      "precondition": "일반·기구·Drive에 같은 날짜 기록",
+      "input": "미상 시각·버전·실제 순서, 기구 confirmed_at, 메모, 미기재 단위와 맨몸",
+      "action": "이관 두 번 및 원본 대조",
+      "expected": "원본 PK당 기술 부모와 수행 1개, 실제 세션 수 미상, 시각·순서 추정 0, 원문·소유자·출처·단위 보존",
+      "side_effects": "같은 날 임의 병합 0",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-30",
+      "requirements": [
+        "AC-10"
+      ],
+      "categories": [
+        "normal",
+        "state_transition"
+      ],
+      "type": "integration",
+      "precondition": "open 초안 rev3 A·B",
+      "input": "A 벤치, B 로우와 메모",
+      "action": "A만 승인 후 B를 새 미리보기로 승인",
+      "expected": "A 직후 rev4 B만 남고 B 승인 후 rev5, 두 수행은 같은 세션",
+      "side_effects": "미선택 값 유실 0, 종료 전 재삽입 0",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-31",
+      "requirements": [
+        "AC-10"
+      ],
+      "categories": [
+        "idempotency",
+        "failure_recovery"
+      ],
+      "type": "integration",
+      "precondition": "A 승인 응답 유실",
+      "input": "동일 토큰을 B 확정과 종료 후 및 15분 경과 후 재전송",
+      "action": "원 응답과 DB 키 비교",
+      "expected": "최초 A 결과만 반환, B 결과 반환 금지",
+      "side_effects": "추가 행 및 revision 증가 0",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-32",
+      "requirements": [
+        "AC-10"
+      ],
+      "categories": [
+        "concurrency",
+        "idempotency"
+      ],
+      "type": "integration",
+      "precondition": "open 동일 revision",
+      "input": "같은 토큰 두 요청, 같은 수행의 다른 토큰 두 요청, 서로 다른 수행 두 토큰",
+      "action": "각 쌍을 독립 초기화하고 순서 교환",
+      "expected": "동일 토큰 결과 일치, 다른 토큰은 선행 1회만 성공 후 남은 입력 재검토",
+      "side_effects": "유실·이중 확정 0",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-33",
+      "requirements": [
+        "AC-10"
+      ],
+      "categories": [
+        "concurrency",
+        "invalid_input"
+      ],
+      "type": "integration",
+      "precondition": "세션별 초안",
+      "input": "미리보기 후 B 수정, 다른 기구 선택 또는 루틴 버전 변경",
+      "action": "확정과 수정 순서를 바꿔 재생",
+      "expected": "수정 우선이면 구 입력 거절, 승인 우선이면 오래된 초안 쓰기 거절, 버전 변경 시 미적용만 차단",
+      "side_effects": "다른 세션 초안 불변",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-34",
+      "requirements": [
+        "AC-10"
+      ],
+      "categories": [
+        "state_transition",
+        "boundary"
+      ],
+      "type": "integration",
+      "precondition": "빈 세션과 일부 승인 세션",
+      "input": "취소·종료·재종료·닫힌 뒤 쓰기·종료와 승인 경합",
+      "action": "미승인 입력이 남은 경우와 없는 경우 비교",
+      "expected": "빈 세션만 취소, 미해결 입력이 있으면 종료 보류, 닫힌 세션은 신규 승인 차단, 완료 결과 재사용",
+      "side_effects": "종료 자체의 수행 생성 0",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-35",
+      "requirements": [
+        "AC-10"
+      ],
+      "categories": [
+        "failure_recovery",
+        "idempotency"
+      ],
+      "type": "integration",
+      "precondition": "A 확정, B와 C 미확정",
+      "input": "B·C 승인 중 마지막 세트 쓰기 실패",
+      "action": "롤백 및 동일 토큰 유효기간 내 재시도",
+      "expected": "실패 직후 A만 유지, 남은 초안·세션 revision·토큰 미처리 유지, 재시도 후 A B C 각 1건",
+      "side_effects": "부분 세트 0",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-36",
+      "requirements": [
+        "AC-11"
+      ],
+      "categories": [
+        "normal",
+        "boundary"
+      ],
+      "type": "integration",
+      "precondition": "같은 날 같은 기구·조건",
+      "input": "아침 12회 저녁 8회, 별도로 하루에만 6개 하락형 기록 (실제 시각 확인, 여섯 건은 같은 날 별도 6세션)",
+      "action": "그래프·오늘 목표·점검·최종 모의 요청 조회",
+      "expected": "그래프 2점, 최근 8회, 총 20회, 운동일 1, 대표 12회, 오늘 목표 불변. 하루 6건도 1표본, 장기 down 및 하락 근거 생성 금지",
+      "side_effects": "실제 모델 전송 0",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-37",
+      "requirements": [
+        "AC-11"
+      ],
+      "categories": [
+        "boundary",
+        "regression"
+      ],
+      "type": "integration",
+      "precondition": "같은 중량 목표 3세트",
+      "input": "6일간 36→27회 중앙값과 전후 묶음의 경계일 공유 사례 (native 수행마다 독립 closed 세션, 실제 시각 확인)",
+      "action": "기존 42일 비교와 새 판단을 대조",
+      "expected": "분리된 6일은 down 및 근거 일치, 6건 중 경계일 공유 시 최대 5표본이라 장기 하락 보류",
+      "side_effects": "동일 날짜를 경과일로 가산 0",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-38",
+      "requirements": [
+        "AC-11"
+      ],
+      "categories": [
+        "data_quality",
+        "normal"
+      ],
+      "type": "integration",
+      "precondition": "동일 날짜 복수 기록",
+      "input": "실제 시각 동률·일부 미상, 계획과 반대로 수행, 승인 순서도 뒤집음",
+      "action": "조회 순열을 바꾸고 최근 목록과 분석 비교",
+      "expected": "안정 정렬, 실제 순서와 계획 분리, 불명확한 최신 선후 단정 보류",
+      "side_effects": "ID·승인 시각을 실제 순서로 저장 0",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-39",
+      "requirements": [
+        "AC-11"
+      ],
+      "categories": [
+        "regression",
+        "data_quality"
+      ],
+      "type": "integration",
+      "precondition": "PUSH B 근비대 벤치만 비교",
+      "input": "40kg 12×3 → 42kg 8×3 서로 다른 날, 기구 A/B 및 A/A, 미기재/kg, 타 버전",
+      "action": "tracks부터 analyze·project·model_request까지 확인",
+      "expected": "기구 분리 시 collecting·과부하 논문 제외, 동일 비교군은 weight_up·포함, 미기재와 다른 버전 혼합 금지",
+      "side_effects": "신규 문헌으로 변경 권한 확대 0",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-40",
+      "requirements": [
+        "AC-11"
+      ],
+      "categories": [
+        "regression",
+        "idempotency"
+      ],
+      "type": "integration",
+      "precondition": "명시적 기구 이관 사본 2개와 같은 날 native 2개",
+      "input": "같은 슬롯·기구, 각각 직접 3세트",
+      "action": "기존 사본 우선순위로 점검하고 새 확정 전후 지문 비교",
+      "expected": "점검 수행 3건·직접 9세트·운동일 1, 신규 확정으로 옛 분석의 새 미리보기 거절",
+      "side_effects": "기술 재이전만으로 지문 변화 0",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-41",
+      "requirements": [
+        "AC-11"
+      ],
+      "categories": [
+        "boundary",
+        "state_transition"
+      ],
+      "type": "integration",
+      "precondition": "서울 23:59 시작",
+      "input": "00:00 초안 복원·00:01 종료, 종료가 시작 전인 입력",
+      "action": "웹·Flutter 세션 재개 및 기존 MCP 응답 호환 확인",
+      "expected": "서울 시작일 유지, UTC 14:59→15:01, 역전 시각 거절, 계획 세션과 실제 일수 분리",
+      "side_effects": "자동 세션 분할 0",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-42",
+      "requirements": [
+        "AC-12"
+      ],
+      "categories": [
+        "failure_recovery",
+        "concurrency"
+      ],
+      "type": "integration",
+      "precondition": "세션 전환 직전",
+      "input": "구 작성자 잔존, 뒤늦은 과거 날짜 확정, 전환 중 승인",
+      "action": "epoch 변경과 확정을 두 순서로 재생",
+      "expected": "미지원 작성자 있으면 전환 보류, 재대조와 잠금 후 각 원본 1개",
+      "side_effects": "확정 유실 0",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-43",
+      "requirements": [
+        "AC-12"
+      ],
+      "categories": [
+        "failure_recovery",
+        "regression"
+      ],
+      "type": "integration",
+      "precondition": "native 오전·저녁 확정과 별도 open 초안 rev3",
+      "input": "신규 조회 장애·재시작",
+      "action": "TC-76의 전체 복구 자격(세션 읽기·초안·승인 토큰·완료 영수증·원본 복구 포함)을 검증한 이전 안정판으로 복구 후 완료 토큰과 완료 이벤트 재전송",
+      "expected": "오전·저녁 및 미확정 초안 보존, 새 쓰기 재개 전 대조 완료, 일부 기능만 지원하는 판은 전환과 쓰기 재개 차단",
+      "side_effects": "구 날짜 테이블 단독 복귀 0",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-44",
+      "requirements": [
+        "AC-12"
+      ],
+      "categories": [
+        "regression",
+        "feature_isolation"
+      ],
+      "type": "integration",
+      "precondition": "동일 합성 소유자의 웹·MCP와 별도 합성 Flutter 환경",
+      "input": "v1 초안·이미 완료된 토큰·미사용 토큰과 충돌하는 native 기록",
+      "action": "기존 MCP 도구 목록·인자·응답 검사, 세션 선택은 웹·Flutter로 한정",
+      "expected": "v1 초안·완료 결과 보존, 충돌 신규 v1 입력은 세션 선택 요구, 정상 비충돌 입력 1회 저장",
+      "side_effects": "다른 세션 자동 귀속 0",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-45",
+      "requirements": [
+        "AC-12"
+      ],
+      "categories": [
+        "normal",
+        "regression"
+      ],
+      "type": "integration",
+      "precondition": "격리 PostgreSQL과 Chromium 및 별도 합성 Flutter",
+      "input": "세션 선택 후 A 승인, 화면 전환, B 승인, 재조회",
+      "action": "웹·Flutter에서 각각 재생, 기존 MCP 조회와 교차 확인",
+      "expected": "웹·Flutter 세션별 승인 내역과 남은 초안 일치, 기존 MCP 응답 필드 유지, 신규 MCP 도구·권한 0",
+      "side_effects": "운영 인증·데이터 접근 0",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-46",
+      "requirements": [
+        "AC-12"
+      ],
+      "categories": [
+        "external_services",
+        "feature_isolation"
+      ],
+      "type": "integration",
+      "precondition": "점검 옵션 차단 및 합성 전송 감시",
+      "input": "미등록 계정의 기록·목표·메모 표식, 점검 저장소 장애",
+      "action": "운동 저장과 점검을 분리 실행",
+      "expected": "기본 저장·조회 성공, 점검 장애 분리, 비공개 값 외부 전송 0",
+      "side_effects": "Gemma 실호출 및 비용 0",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-47",
+      "requirements": [
+        "AC-5"
+      ],
+      "categories": [
+        "regression",
+        "data_quality"
+      ],
+      "type": "integration",
+      "precondition": "이관 전 일반 벤치, 3세트, 연속 이틀",
+      "input": "45.36 미기재 10×3 → 100lb 11·10·10",
+      "action": "백필 전후 get_progress·카드·tracks와 원본/세트 대조",
+      "expected": "기존 진행 delta +1, 점검은 unspecified/mass 각 1, 숫자·표시·미기재 그대로",
+      "side_effects": "원본 변경·단위 추정·혼합 추천 0",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-48",
+      "requirements": [
+        "AC-11"
+      ],
+      "categories": [
+        "normal",
+        "data_quality"
+      ],
+      "type": "integration",
+      "precondition": "실제 순서가 알려진 이틀, native는 같은 목표·버전, 이관은 버전 미상, 각 1회 완료",
+      "input": "TC-47을 kg/lb, 미기재/lb로 각각 native/native와 이관 미상/native에서 재생",
+      "action": "그래프·목표·비교군·모의 요청 검사",
+      "expected": "native 명시끼리만 45.36kg 동등, delta +1. 나머지는 두 점 유지, 교차 delta 없음, 혼합 독립 표본 1",
+      "side_effects": "미기재 기반 증량·중량 근거 0",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-49",
+      "requirements": [
+        "AC-4"
+      ],
+      "categories": [
+        "regression",
+        "authorization"
+      ],
+      "type": "integration",
+      "precondition": "계정 A의 open S, 기존 ID 3종",
+      "input": "v1:PUSH B:2026-12-12, arbitrary, v2:<S>와 세션 S",
+      "action": "기존 API 저장·복원 후 세션 API 편집, 같은 문자열로 기존 API 재저장, B로 양쪽 접근",
+      "expected": "각 저장소의 원문·revision 독립, 기존 API는 기존 행만 갱신, B가 A 자료를 볼 수 없음",
+      "side_effects": "교차 쓰기 0, B 소유 세션 없는 S 쓰기 0",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-50",
+      "requirements": [
+        "AC-10"
+      ],
+      "categories": [
+        "concurrency",
+        "state_transition"
+      ],
+      "type": "integration",
+      "precondition": "S 초안 rev3 A/B",
+      "input": "서로 다른 편집 2개와 동일 편집 재전송, A 확정 후 A 재추가, 종료·취소 후 편집",
+      "action": "경합 양방향과 별도 종료·취소 fixture 실행",
+      "expected": "첫 편집만 rev4, 동일 재시도 rev4, 다른 편집 충돌. 확정 ID와 닫힌 초안 변경 거절",
+      "side_effects": "B 보존, 거절 시 양쪽 revision 증가 0",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-51",
+      "requirements": [
+        "AC-10"
+      ],
+      "categories": [
+        "failure_recovery",
+        "idempotency"
+      ],
+      "type": "integration",
+      "precondition": "A 확정, B 미확정에서 버전 변경 (이동에 적합한 시간 경계와 별도로 TC-70의 08:20 완료·08:30 대상도 대조)",
+      "input": "이전 동의·거절, 제거 기구, 대상 저장 실패, 응답 유실 및 TC-77~78의 미상 완료 영수증 유무",
+      "action": "양쪽 초안과 원 세션 종료 가능 여부 조회 후 동일 요청 재전송",
+      "expected": "동의와 유효한 매핑이 있으면 B 한 번 이동 후 원 세션 종료 가능, 실패·거절·미매핑은 그대로 남고 종료 보류. TC-70의 시간 역전은 이동 거절 후 원 세션 복구 가능",
+      "side_effects": "A 불변, B 이중 귀속·부분 이동 0",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-52",
+      "requirements": [
+        "AC-11"
+      ],
+      "categories": [
+        "regression",
+        "boundary"
+      ],
+      "type": "integration",
+      "precondition": "서로 다른 날 S1/S2 closed, 동일 벤치 40kg 3세트, 순서 확인",
+      "input": "S1 총반복 36/36/36, S2 27/27/27",
+      "action": "개별 수행을 progress에 직접 준 반례 down과 운동일 집계·최종 요청 대조",
+      "expected": "6수행·2세션·2일·18세트·189회·7560kg·회. 독립 표본 정확히 2, 장기 하락 불가",
+      "side_effects": "하락 신호·추천·전용 문헌 0",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-53",
+      "requirements": [
+        "AC-11"
+      ],
+      "categories": [
+        "boundary",
+        "normal"
+      ],
+      "type": "integration",
+      "precondition": "실제 시각 확인한 closed 세션마다 1수행, 동일 조건 40kg, 42일 안, 최근일 기준",
+      "input": "서로 다른 5일과 6일의 36/36/36/27/27[/27], 같은 날 6세션, 2일에 3세션씩",
+      "action": "독립 표본·경계일·중앙값과 모의 요청 대조",
+      "expected": "5일은 5표본 down 없음, 6일만 6표본 36→27 down, 하루 6세션은 [36], 이틀 6세션은 [36,27]로 하락 보류",
+      "side_effects": "운동일은 각각 5/6/1/2",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-54",
+      "requirements": [
+        "AC-11"
+      ],
+      "categories": [
+        "data_quality",
+        "state_transition"
+      ],
+      "type": "integration",
+      "precondition": "실제 순서 확인, S의 기구 A 40kg 30회",
+      "input": "동일 조건 36·24회 추가, B 40kg, A 42kg, 다른 세션의 별도 목표 버전 및 이관 3행",
+      "action": "각 추가 승인 직후와 종료 후 비교군·수행·세트 확인",
+      "expected": "open부터 같은 날 동일 조건 1표본, 종료 시 증가 0, 각 기구·중량·목표 분리, 이관 독립 기여 0. A 40kg 세 수행은 대표 36, 최근 24, 합계 90회",
+      "side_effects": "전체 확정 운동량 누락 0, 한 세션 내부 증량 판정 0",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-55",
+      "requirements": [
+        "AC-11"
+      ],
+      "categories": [
+        "normal",
+        "boundary"
+      ],
+      "type": "integration",
+      "precondition": "겹치는 세션 A 08시, B 19시 시작",
+      "input": "벤치 A 20시 12회 B 19:30 8회, A 먼저 승인. 시각 동률·누락도 재생",
+      "action": "배열 양 순서로 최근·목표·개인기록·분석·모델 요청 대조",
+      "expected": "실제 최신 A, 동률·미상에서 독립 근거 없으면 선후 미상 및 순서 의존 판단 보류. 화면 순서 고정, 같은 날 최고 12 유지",
+      "side_effects": "UUID·저장 순서로 PR 생성 0",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-56",
+      "requirements": [
+        "AC-11"
+      ],
+      "categories": [
+        "invalid_input",
+        "state_transition"
+      ],
+      "type": "integration",
+      "precondition": "같은 세션 A/B 순번 1/2",
+      "input": "B 먼저 승인, 시각 누락 또는 순번 역전 시각, 종료보다 늦은 수행",
+      "action": "확정·종료와 재조회",
+      "expected": "순번만 확실하면 B 최신, 모순은 해당 요청 거절, 기존 확정 불변",
+      "side_effects": "실패 시 행·revision 변화 0",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-57",
+      "requirements": [
+        "AC-11"
+      ],
+      "categories": [
+        "external_services",
+        "invalid_input"
+      ],
+      "type": "integration",
+      "precondition": "TC-52, 하루 6세션, 미기재→kg, 동일일 실제 순서 미상인 6수행 각각",
+      "input": "각 조건에서 하락 주장으로 휴식 150→165, 세트 3→2, 반복 8~12→7~11. 정상 인용에 거짓 이유, 타 기구 근거, 의존 후보 포함",
+      "action": "명세의 Python부터 모의 응답·검증·미리보기까지 추적",
+      "expected": "근거 부족은 defer, 위조는 무효. 거짓 주장 표시·해당 후보·의존 후보·토큰 0",
+      "side_effects": "실호출·루틴 쓰기 0",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-58",
+      "requirements": [
+        "AC-11"
+      ],
+      "categories": [
+        "normal",
+        "external_services"
+      ],
+      "type": "integration",
+      "precondition": "TC-53의 6일 strength 및 별도 우선순위 근거",
+      "input": "하락 근거로 휴식 150→165, 하락 없는 경우 가슴 우선 벤치 2→1",
+      "action": "동일 전 경로에서 사실·문헌 인용 및 선택 미리보기 확인",
+      "expected": "각 유효 후보만 유지, 하락 불가 시에도 독립 배치 허용, 미선택 변경 0",
+      "side_effects": "승인 전 버전 변화·실호출 0",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-59",
+      "requirements": [
+        "AC-12"
+      ],
+      "categories": [
+        "authorization",
+        "failure_recovery"
+      ],
+      "type": "integration",
+      "precondition": "일회용 PostgreSQL, 구 서버·Drive 전용 로그인",
+      "input": "전환 직전 정상 저장, 기존 연결·준비문·새 연결·재배포·지연 요청의 INSERT/UPDATE, 구 Drive apply",
+      "action": "일회용 PostgreSQL에서 구 서버·Drive 로그인별 권한 회수와 경계 전후 원본·토큰·파생 행 전수 대조",
+      "expected": "직전 성공분 1회 이관, 이후 직접 쓰기는 권한 거부 또는 연결 종료, 신규 호환 승인만 한 벌 성공",
+      "side_effects": "고립된 원본·부분 성공·완료 토큰 변조 0, 단순 중복 오류로 통과 금지, 운영 접속 0",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-60",
+      "requirements": [
+        "AC-12"
+      ],
+      "categories": [
+        "concurrency",
+        "failure_recovery"
+      ],
+      "type": "integration",
+      "precondition": "구 트랜잭션 진행 중, 새 호환 토큰 대기",
+      "input": "잠금 획득 순서 교환, 남은 권한·준비된 트랜잭션, 오래된 epoch, 전환 후 장애",
+      "action": "전환과 승인 경합, TC-43 복구 및 재시도",
+      "expected": "차단 증명 실패 시 전환 중지, 성공 시 선행 커밋 대조 후 mode 변경, stale 쓰기 거절, 재검증 후 1회 반영",
+      "side_effects": "누락·중복·날짜 전용 복귀 0",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-61",
+      "requirements": [
+        "AC-11"
+      ],
+      "categories": [
+        "regression",
+        "external_services",
+        "data_quality"
+      ],
+      "type": "integration",
+      "precondition": "DB30-10 · 하이로우 strength, A/B 공통 목표 3세트·8~12회·휴식 150초, 기구별 40/70kg, 별도 변형 외에는 6일간 독립 완료 표본",
+      "input": "A 총반복 36/36/36/27/27/27, B는 역순·자료 없음·같은 날 6수행으로 순서 미상·동일 하락 각각. A/B 교환, 양쪽 하락 중 한쪽만 인용도 포함",
+      "action": "Python 후보와 문헌, 최종 요청, 모의 하락 사유 휴식 165초·세트 2·반복 7~11, 서버 검증과 선택 미리보기 대조",
+      "expected": "상반·누락·불명·부분 인용은 공유 변경 defer, 관련 후보·의존 후보·토큰 0. 양쪽 down과 양쪽 사실·유효 문헌 인용 및 다른 관문 충족 시 휴식 165초 후보 1건, 선택 시에만 미리보기",
+      "side_effects": "독립 배치 후보 보존, 승인 전 적용·실호출 0",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-62",
+      "requirements": [
+        "AC-11"
+      ],
+      "categories": [
+        "normal",
+        "boundary",
+        "state_transition"
+      ],
+      "type": "integration",
+      "precondition": "서울 같은 날 동일 조건 40kg 3세트, 오늘 목표 T",
+      "input": "오전 S1 총반복 30→36→24, 저녁 S2 27, 동점 36 별도 추가",
+      "action": "열린 채 승인마다 Python·그래프·모의 입력·목표 확인, 재접속·종료·다음 운동일 재조회",
+      "expected": "일별 대표 30→36→36→36, 4수행·2세션·1표본·117회·4680kg·회, 동점 추가 전 세션 최고 S1 36·S2 27, 최신 27, 동점 추가 후에도 1표본·153회. 오전·저녁 모두 T 유지, 다음 날 전일까지 반영",
+      "side_effects": "초안·재전송·종료에 따른 중복 0",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-63",
+      "requirements": [
+        "AC-9",
+        "AC-10",
+        "AC-11",
+        "AC-12"
+      ],
+      "categories": [
+        "normal",
+        "boundary",
+        "idempotency"
+      ],
+      "type": "integration",
+      "precondition": "웹·Flutter 각각 단말 시간대가 서울과 다름, 합성 UTC 서버 시계",
+      "input": "12/11 15:05Z 시작, 세트 완료 15:07Z, 종목 완료 15:09Z, 승인 15:20Z, 종료 15:30Z",
+      "action": "기본 실시간 모드에서 날짜·시각 수기 입력 없이 실행, 시작·완료·승인·종료 응답 유실 후 재시도 및 DB와 화면 대조",
+      "expected": "동일 세션 ID·서울 12/12, UTC 원시각 보존, 화면 00:05/07/09/20/30. 최근은 00:09 기준, 승인 시각 00:20 별도",
+      "side_effects": "재시도 때 최초 시각 변경·새 수행·이중 승인 0",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-64",
+      "requirements": [
+        "AC-9",
+        "AC-11"
+      ],
+      "categories": [
+        "data_quality",
+        "regression"
+      ],
+      "type": "integration",
+      "precondition": "일괄 입력과 과거 이관, 같은 날 실제 시각 있는 별도 세션",
+      "input": "과거 운동일만 지정해 오늘 입력·승인, 이관 기구 confirmed_at 존재",
+      "action": "초안 복원 후 이력·최신·목표·PR·AI 사실 대조",
+      "expected": "입력·승인 시각만 별도 보존, 미상 실제 시작·수행·세트·종료는 NULL. 순서를 모르면 최신 및 선후 의존 판단 보류, 운동일과 비교 조건이 확실한 native는 일별 최고에 포함",
+      "side_effects": "입력·이관·승인 시각을 실제 시각으로 승격 0",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-65",
+      "requirements": [
+        "AC-9",
+        "AC-10",
+        "AC-11",
+        "AC-12"
+      ],
+      "categories": [
+        "normal",
+        "invalid_input",
+        "state_transition"
+      ],
+      "type": "integration",
+      "precondition": "웹·Flutter 나중에 기록, 서울 12/14 입력",
+      "input": "12/12 선택, 종목 A 시각 비움, B 00:10 직접 지정, 잘못된 날짜·25:00·다른 운동일 시각·자동 출처 위조도 시도",
+      "action": "미리보기 후 B 00:20으로 수정, 구 토큰 거절 후 재승인·재조회",
+      "expected": "운동일 12/12, A 실제 NULL, B user_specified 12/11 15:20Z, 서울 00:20. 실제 시작·종료·세트 시각 미상 유지. A와 B의 최신 단정 보류. 잘못된 입력 거절",
+      "side_effects": "구 토큰·위조로 저장 0, 자동 완료로 재분류 0",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-66",
+      "requirements": [
+        "AC-10",
+        "AC-11"
+      ],
+      "categories": [
+        "boundary",
+        "concurrency",
+        "regression"
+      ],
+      "type": "integration",
+      "precondition": "같은 계정·운동일·조건, 두 기기에서 최초 목표 동시 조회",
+      "input": "목표 T 표시 후 전날 기록을 늦게 승인, 오늘 최고 경신, 앱 종료·재접속, 내일 새 세션 시작",
+      "action": "당일 목표와 날짜별 Python·Gemma 비교군·표본 수를 조회하고 TC-53의 6일을 실제 시각 없이 날짜만으로도 재생",
+      "expected": "양 기기 동일 T 유지, 과거 일별 최고 즉시 재계산, 다음 운동일은 갱신 이력 사용. 날짜가 확실한 6일 down, 일내 최신 미상은 별도 표시",
+      "side_effects": "앱 종료로 세션 종료·오늘 목표 교체 0",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-67",
+      "requirements": [
+        "AC-9",
+        "AC-10",
+        "AC-11"
+      ],
+      "categories": [
+        "failure_recovery",
+        "idempotency",
+        "data_quality"
+      ],
+      "type": "integration",
+      "precondition": "실시간과 일괄 입력 혼합, 종목 완료 요청 지연",
+      "input": "세트만 완료, 자동 저장 후 늦게 입력, 완료 응답 유실과 최초 미도달 각각, 재시도 키 재사용으로 값 변경",
+      "action": "초안 복원·승인 후 시각 출처와 최근 및 순서 의존 후보 확인",
+      "expected": "성공 후 유실이면 최초 완료 시각 유지, 최초 미도달 뒤 지연 재전송은 미상, 세트만 완료하면 해당 세트 시각만 확인. 다른 내용의 키 재사용 거부",
+      "side_effects": "전송·복원 시각을 실제 수행으로 대입 0",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-68",
+      "requirements": [
+        "AC-11"
+      ],
+      "categories": [
+        "invalid_input",
+        "boundary",
+        "regression"
+      ],
+      "type": "integration",
+      "precondition": "TC-58 정상 6일, 서버 허용 변경은 이 fixture에서 휴식 150→165초만, 동일 기구·목표",
+      "input": "모의 응답에서 사실 ID·값·단위·기구·문헌을 하나씩 위조, 실제 2일을 6일로 주장, 150→135·150→180·150→150·허용 상한+1·문자열 165, 세트 및 반복 상하한 역방향·혼합 방향도 각 전용 감소 fixture에서 재생",
+      "action": "Python 분석→문헌→모델 요청→모의 응답→검증→선택 미리보기에서 단일 변이별 후보·의존성·토큰 관찰",
+      "expected": "위조·형식·범위·무변경은 무효, 유효 형식의 불충분·미허용 수치·방향 불일치는 defer. 정상 165초만 유지하고 과거 지문 재사용은 차단",
+      "side_effects": "부적격 후보·의존 후보·관련 토큰·승인 전 적용·실호출 0",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-69",
+      "requirements": [
+        "AC-9",
+        "AC-10",
+        "AC-11",
+        "AC-12"
+      ],
+      "categories": [
+        "state_transition",
+        "boundary",
+        "concurrency"
+      ],
+      "type": "integration",
+      "precondition": "웹·Flutter의 나중에 기록 모드, 날짜·시각 없음",
+      "input": "중량·반복만 입력, 앱 복귀 후 미리보기, 두 기기에서 서로 다른 운동일을 같은 revision으로 지정, 시각 없이 확정",
+      "action": "초안·목표·집계·토큰을 검사하고 재시도 및 확정 후 날짜 변경 시도",
+      "expected": "운동일 NULL 초안 복원. 날짜 선택 전 토큰·확정·실제 세션 수·운동량·표본 기여 0. 한 기기만 성공, 승자 날짜로 재조회 후 1회 승인, 실제 시각 NULL, 이후 날짜 변경 거절",
+      "side_effects": "오늘 날짜 자동 대입·당일 목표 생성·중복 저장 0",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-70",
+      "requirements": [
+        "AC-9",
+        "AC-10",
+        "AC-11"
+      ],
+      "categories": [
+        "normal",
+        "failure_recovery",
+        "idempotency"
+      ],
+      "type": "integration",
+      "precondition": "DB30-11 · v7 S1 08:00 시작, A 승인, B 08:20 live_completion 서버 초안과 구 미리보기, v8 변경",
+      "input": "08:30 S2로 이동 시도, v8에서 B 기구 제거 변형 포함",
+      "action": "구 토큰과 역전 이동 거절 후 원 세션 복구 미리보기·명시 승인·닫기·재전송",
+      "expected": "S1 v7에 원 B ID·08:20·출처·세트·목표 보존, A 불변, 승인 시각 별도. S1 종료 가능, 2수행 1세션 1일, S2에 B 0",
+      "side_effects": "v8 변경·구 토큰 재활성·운동량 중복 0",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-71",
+      "requirements": [
+        "AC-10"
+      ],
+      "categories": [
+        "authorization",
+        "concurrency",
+        "failure_recovery"
+      ],
+      "type": "integration",
+      "precondition": "DB30-11 · 이전 버전의 미확정 서버 초안",
+      "input": "미동의·타 계정·신규 ID·값 변경·만료·재버전 변경·저장 실패, 유효 이동과 복구 승인 경합, 날짜 없는 사후 초안의 운동일 최초 선택, 이미 지정한 운동일의 첫 확정 전 정정(TC-75)",
+      "action": "두 잠금 순서, 복구 중 실패와 응답 유실 뒤 재시도",
+      "expected": "선행 이동이면 원본 복구 불가, 선행 복구면 이동 불가. 구 미사용 토큰은 거절, 최신 기준 새 복구 미리보기 가능. 실패는 양쪽 불변, 성공 재전송은 최초 결과 날짜 없는 사후 초안은 운동일만 최초 지정한 후 원본 값으로 복구 가능.",
+      "side_effects": "동일 수행 이중 귀속·부분 커밋·무단 쓰기 0",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-72",
+      "requirements": [
+        "AC-10",
+        "AC-11"
+      ],
+      "categories": [
+        "boundary",
+        "data_quality",
+        "invalid_input"
+      ],
+      "type": "integration",
+      "precondition": "DB30-12 · 같은 서버 최초 수신 10:05:00Z, 세트/종목 각각",
+      "input": "10:00 오프라인 큐에서 10:05 지연 전송, 10:05 일반 실시간 요청, 응답 유실 재시도, 타 계정과 임의 서버 시각 주입",
+      "action": "실시간 완료 처리 후 시각 출처·표시·최근·PR·모의 근거 대조 및 TC-74에서 독립 순번과 조합",
+      "expected": "동일 수신에도 지연·복원·최초 미도달 재시도는 unknown, 일반 실시간은 서버 수신 시각. 최초 성공 시각 재사용, 시각 주입·타인 거절. 시간 확인용 별도 요청 0",
+      "side_effects": "수신 순서 기반 목표·PR·추천 0",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-73",
+      "requirements": [
+        "AC-9",
+        "AC-10",
+        "AC-11"
+      ],
+      "categories": [
+        "idempotency",
+        "concurrency",
+        "authorization"
+      ],
+      "type": "integration",
+      "precondition": "DB30-12 · 기기 A 완료 성공 응답 유실, B가 승인·초안 제거·종료",
+      "input": "승인·종료 후 같은 이벤트 재전송, 값·종류·세트·계정 변경, 반대 순서 및 최초 완료 트랜잭션 실패 (원본과 동일 키 동시 전송 및 다른 키 중복 완료 포함)",
+      "action": "원 세션·이동·복구 후 영수증과 시각·revision·토큰 결과 대조",
+      "expected": "동일 원요청은 최초 결과·시각 유지, 변조·타 계정 차단, 승인 선행 후 영수증 없는 늦은 완료는 거절, 실패 시 영수증도 없음",
+      "side_effects": "재전송으로 초안 복원·기록·revision 변경·중복 표본 0",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-74",
+      "requirements": [
+        "AC-10",
+        "AC-11"
+      ],
+      "categories": [
+        "boundary",
+        "invalid_input",
+        "regression"
+      ],
+      "type": "integration",
+      "precondition": "DB30-13 · 동일 세션 A와 B의 완료 시각 동일 또는 한쪽 지연, 별도 정상 선후",
+      "input": "실제 B→A, A→B, 순번 없음 각각. 실제 순번과 확인된 직접 지정 시각 모순 및 순환도 포함",
+      "action": "승인 순서 교환 후 종료·이력·PR·모의 입력·복구 승인 대조",
+      "expected": "동률·지연은 B→A면 A 최신, A→B면 B 최신, 순번 없으면 미상. 일반 실시간은 수신순, 확인된 시각 모순·순환은 거절. 불확실할 때 선후 무관한 집계 유지",
+      "side_effects": "표시 시각만으로 거절·최신 확정 0, 모순 시 기존 승인·revision 불변",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-75",
+      "requirements": [
+        "AC-9",
+        "AC-10",
+        "AC-11"
+      ],
+      "categories": [
+        "concurrency",
+        "state_transition",
+        "failure_recovery"
+      ],
+      "type": "integration",
+      "precondition": "DB30-14 · 사후 초안에 서울 12/11 오선택, 첫 승인 전 v7→v8, 원 세션 복구 미리보기 발급",
+      "input": "12/12 정정과 구 복구 승인 경합. 직접 지정 00:20 재확인·미상 선택·취소, 반복 날짜 변경, 타 계정과 일반 값 변조",
+      "action": "양 순서 재생 후 날짜·원본 지문·세트·시각 출처·양 revision·집계·토큰 검사",
+      "expected": "정정 우선은 양 revision +1, 구 토큰 거절, 재확인 시 12/11 15:20Z 또는 명시적 미상, 새 승인 후 12/12만 1회 집계. 승인 우선은 12/11 유지, 날짜 정정 불가. 취소·무권한·변조는 불변",
+      "side_effects": "자동 시각 이식·중복 집계·다른 값 편집 0",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-76",
+      "requirements": [
+        "AC-10",
+        "AC-12"
+      ],
+      "categories": [
+        "failure_recovery",
+        "idempotency",
+        "regression"
+      ],
+      "type": "integration",
+      "precondition": "DB30-15 · 일회용 PostgreSQL에서 TC-43과 TC-73 응답 유실 후 승인·종료, 별도 원 세션 미처리·처리 완료 복구 토큰과 날짜 정정 이력",
+      "input": "영수증 조회·복구 기준·미처리 토큰·시각 출처·일별 목표·권한 중 하나씩 빠진 판 및 전체 지원판",
+      "action": "활성화 전 복원 리허설과 장애 후 재개 양쪽에서 원본 대조, 동일 완료 이벤트·복구 승인 재전송, stale epoch 및 만료도 검사 및 TC-77의 원 영수증 조회와 이동 차단 재현",
+      "expected": "누락판은 전환 및 재개 차단. 지원판은 최초 영수증·완료 결과 동일, 유효 미처리는 재검사 후 한 번만 승인, stale·만료는 새 복구 미리보기 필요. 대조 후 허용 함수로만 재개",
+      "side_effects": "TTL 재시작·초안 부활·구 쓰기·승인 이중 집계 0",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-77",
+      "requirements": [
+        "AC-9",
+        "AC-10",
+        "AC-11"
+      ],
+      "categories": [
+        "boundary",
+        "data_quality",
+        "failure_recovery"
+      ],
+      "type": "integration",
+      "precondition": "DB30-16 · S1 v7 08:00 시작, A 확정, B는 08:15 완료 클릭 후 08:20 최초 수신·unknown, v8 S2 08:30 시작, 같은 운동일·기구·목표",
+      "input": "세트만·종목만·둘 다 완료, 여러 세트 중 하나만 선행, 재전송 08:35, 다른 미완료 초안과 묶음, 새 S2 생성형도 재생",
+      "action": "이동 시도 후 거절 시 양쪽 대조, S1에서 TC-70 복구 승인·종료와 최초 이벤트 재전송",
+      "expected": "모든 변형에서 묶음 전체 이동 거절, 생성형은 새 세션 0. 원 B ID로 복구 1건, 실제 시각 NULL, 원 영수증 08:20 유지. S2 기여 0, 잔여 초안이 있으면 종료 보류. S1만 1세션·1일",
+      "side_effects": "이동 실패 시 양 revision·자격·토큰·초안 변경 0, 수신 시각으로 최신·PR 추론 0",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-78",
+      "requirements": [
+        "AC-10",
+        "AC-11"
+      ],
+      "categories": [
+        "normal",
+        "boundary",
+        "idempotency"
+      ],
+      "type": "integration",
+      "precondition": "DB30-16 · 같은 매핑의 TC-51 이동, 경계 판정은 합성 시계로 별도 검증",
+      "input": "대상 시작 직전·정각·직후의 최초 수신과 unknown, 완료가 대상 시작보다 이른 경우, 영수증 참조 손상, 완료 이벤트가 전혀 없는 입력",
+      "action": "서버가 원 세트와 종목 근거 조회 후 대상 시작과 비교, 완료·이동 양 잠금 순서와 동일 이동 재시도 검사",
+      "expected": "선행은 불가, 동률·후행도 미상만으로 허용하지 않음. 참조 손상은 보류. 미완료 입력은 기존 조건과 동의 충족 시 1회 이동, 최초 결과 재사용. 이동 후 원 대상에 늦게 도달한 최초 완료는 거절",
+      "side_effects": "미상→실시간 승격·원 영수증 삭제·부분 이동·이중 확정 0",
+      "required": true,
+      "red_expectation": "new_behavior"
+    }
+  ],
+  "regression_suites": [
+    "workout",
+    "security",
+    "documents"
+  ]
+}

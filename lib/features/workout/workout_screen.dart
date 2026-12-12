@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/workout_repository.dart';
 import '../progress/progress_screen.dart';
 import 'workout_draft.dart';
+import 'session_screen.dart';
 
 class WorkoutScreen extends StatefulWidget {
   const WorkoutScreen({super.key, required this.repository});
@@ -334,7 +335,16 @@ class WorkoutScreenState extends State<WorkoutScreen>
             spacing: 8,
             runSpacing: 8,
             children: [
-              for (final row in entries(_choices!['routines']))
+              for (final row in [
+                ...entries(_choices!['routines']),
+                for (final id
+                    in (_choices!['recovery_routines'] as List? ?? const []))
+                  <String, dynamic>{
+                    'id': id,
+                    'label': '$id · 이전 운동 복구',
+                    'recovery': true,
+                  },
+              ])
                 SizedBox(
                   width: width,
                   child: OutlinedButton(
@@ -342,7 +352,26 @@ class WorkoutScreenState extends State<WorkoutScreen>
                       alignment: Alignment.centerLeft,
                       padding: const EdgeInsets.all(12),
                     ),
-                    onPressed: () => _open(row['id'], _choices!['date']),
+                    onPressed: () async {
+                      if (_choices!['session_enabled'] == true &&
+                          row['id'] != 'REST') {
+                        final old = await Navigator.push<bool>(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => SessionScreen(
+                              repository: widget.repository,
+                              routine: row,
+                            ),
+                          ),
+                        );
+                        if (!mounted) return;
+                        if (old != true) {
+                          await _loadChoices();
+                          return;
+                        }
+                      }
+                      await _open(row['id'], _choices!['date']);
+                    },
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [

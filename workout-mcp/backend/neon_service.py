@@ -16,7 +16,14 @@ class NeonWorkoutService(Service):
         super().__init__(None, None, draft_store=store)
         self.store = store
 
-    def open(self, routine=None):
+    def browser_choices(self,routine=None):
+        return self.open(routine, _browser=True)
+
+    def session(self,action,**data):
+        from .session_db import dispatch
+        return dispatch(self,action,**data)
+
+    def open(self, routine=None, *, _browser=False):
         day = date.fromisoformat(today())
         configs = self.routines()
         workout_ids = [rid for rid, config in configs.items() if config['exercises']]
@@ -44,7 +51,12 @@ class NeonWorkoutService(Service):
                 'last_workout_date': last.isoformat() if last is not None else None,
                 'days_since_last_workout': (day - last).days if last is not None else None,
             })
-        return {'mode': self.mode, 'date': day.isoformat(), 'routines': routines, 'requested': routine}
+        result = {'mode': self.mode, 'date': day.isoformat(), 'routines': routines, 'requested': routine}
+        if _browser and getattr(dates,'sessions_enabled',False):
+            result['session_enabled']=True
+            opened=self.session('list')['sessions']
+            result['recovery_routines']=sorted({s['routine'] for s in opened if s['routine'] not in workout_ids})
+        return result
 
     def routine(self, routine):
         config = self.routine_config(routine)
@@ -221,6 +233,29 @@ class NeonWorkoutService(Service):
         return self.store.apply_routines(token, agent_only=True, active_sources=active_sources)
 
     def progress(self, exercise=None, slot_id=None, equipment_id=None):
+        result=self._legacy_progress(exercise,slot_id,equipment_id)
+        if not getattr(self.store,'service_dsn',None):return result
+        from .postgres_store import owner_key
+        from .session_history import graph,observations
+        from collections import defaultdict
+        grouped=defaultdict(list)
+        with self.store.runtime() as c:
+            for row in observations(c,owner_key(),[exercise] if exercise else None):
+                if row['source']=='native':
+                    key=(row['slot_id'],row['equipment_id']) if row['equipment_id'] else row['exercise']
+                    grouped[key].append(row)
+        day=result['date']
+        if 'exercise' in result:
+            graph(result['exercise'],grouped[exercise or (slot_id,equipment_id)],day)
+        else:
+            for name,report in result['exercises'].items():
+                graph(report,grouped[name],day)
+            for slot in result.get('equipment_slots',[]):
+                for option in slot['options']:
+                    graph(option['progress'],grouped[slot['slot_id'],option['id']],day)
+        return result
+
+    def _legacy_progress(self, exercise, slot_id, equipment_id):
         if slot_id is not None or equipment_id is not None:
             if exercise is not None or slot_id is None or equipment_id is None:
                 raise Blocked('종목 이름을 빼고 슬롯과 기구 ID를 함께 보내 주세요.')

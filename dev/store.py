@@ -9,6 +9,9 @@ from backend.workbook import Blocked
 
 
 class SyntheticStore(PostgresWorkoutStore):
+    def runtime(self):
+        return self.connect()
+
     def connect(self):
         settings = psycopg.conninfo.conninfo_to_dict(self.dsn)
         host = settings.get('host', '')
@@ -18,4 +21,9 @@ class SyntheticStore(PostgresWorkoutStore):
                 or not (Path(host) / 'workout-synthetic-cluster').is_file()
                 or any(key.startswith('PG') for key in os.environ)):
             raise Blocked('합성 PostgreSQL 전용 Unix 소켓이 필요합니다.')
+        if self.service_dsn:
+            role=psycopg.conninfo.conninfo_to_dict(self.service_dsn)['user']
+            if not role.startswith('wo36_') or not role.endswith('_app'):
+                raise Blocked('합성 앱 전용 DB 역할이 필요합니다.')
+            return psycopg.connect(self.dsn,user=role,connect_timeout=8)
         return psycopg.connect(self.dsn, connect_timeout=8)

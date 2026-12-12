@@ -37,6 +37,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text(plan['label'] as String));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('기존 날짜별 기록 열기'));
+    await tester.pumpAndSettle();
     final checkbox = find.byWidgetPredicate(
       (w) => w is Checkbox && w.semanticLabel == '$exercise 완료',
     );

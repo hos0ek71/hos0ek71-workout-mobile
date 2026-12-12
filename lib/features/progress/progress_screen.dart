@@ -182,23 +182,26 @@ class _ProgressDetailScreenState extends State<ProgressDetailScreen> {
                   "${p['basis']} · ${target['sets']}세트 × ${target['reps_min']}~${target['reps_max']}회",
                 ),
                 if (p['archived'] == true) const Text('보관된 기구 이력'),
-                if (last == null) const Text('기록이 없습니다.'),
-                if (last != null) ...[
+                if (rows.isEmpty) const Text('기록이 없습니다.'),
+                if (rows.isNotEmpty) ...[
                   const SizedBox(height: 16),
                   ProgressChart(sessions: rows),
-                  const Divider(),
-                  Text(
-                    "${last['date']} · ${last['weights']} · 총 ${last['total']}회",
-                  ),
-                  if (last['delta'] != null)
-                    Text("직전 비교 기록 대비 ${last['delta']}회"),
-                  Text(
-                    "목표 범위 상단 도달 ${last['top_reached']}/${target['sets']}세트",
-                  ),
-                  if (last['pr'] != null) Text("같은 중량 기록 · ${last['pr']}"),
-                  Text(
-                    "운동량 ${last['volume'] ?? '—'} · 추정 1RM ${last['e1rm'] ?? '—'}",
-                  ),
+                  if (last == null) const Text('최근 순서 미상'),
+                  if (last != null) ...[
+                    const Divider(),
+                    Text(
+                      "${last['date']} · ${last['weights']} · 총 ${last['total']}회",
+                    ),
+                    if (last['delta'] != null)
+                      Text("직전 비교 기록 대비 ${last['delta']}회"),
+                    Text(
+                      "목표 범위 상단 도달 ${last['top_reached']}/${target['sets']}세트",
+                    ),
+                    if (last['pr'] != null) Text("같은 중량 기록 · ${last['pr']}"),
+                    Text(
+                      "운동량 ${last['volume'] ?? '—'} · 추정 1RM ${last['e1rm'] ?? '—'}",
+                    ),
+                  ],
                   const Divider(),
                   Text(
                     '최근 운동 기록',
@@ -211,6 +214,7 @@ class _ProgressDetailScreenState extends State<ProgressDetailScreen> {
                       subtitle: Text(
                         [
                           "${(row['reps'] as List).join('/')}회 · 총 ${row['total']}회",
+                          row['session_label'] as String?,
                           events[row['event']],
                           row['excluded'] as String?,
                           row['pr'] as String?,

@@ -1,0 +1,576 @@
+{
+  "cases": {
+    "TC-1": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_web.py::SharedAccountTest::test_web_and_chatgpt_see_the_same_records",
+        "assertion": ""
+      },
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_web.py::SharedAccountTest::test_progress_is_read_only_and_matches_between_web_and_chatgpt",
+        "assertion": ""
+      }
+    ],
+    "TC-8": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_workout_sessions.py::test_limits",
+        "assertion": ""
+      }
+    ],
+    "TC-10": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_workout_sessions.py::test_draft_cas",
+        "assertion": ""
+      }
+    ],
+    "TC-11": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_workout_sessions.py::test_token_clock",
+        "assertion": ""
+      }
+    ],
+    "TC-12": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_workout_sessions.py::test_versions",
+        "assertion": ""
+      }
+    ],
+    "TC-13": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_routine_review_selection.py::test_approval_racing_cancel_has_only_one_effect",
+        "assertion": ""
+      },
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_routine_review_regressions.py::test_identical_preview_retry_after_workout_save_recovers_valid_preview",
+        "assertion": ""
+      },
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_routine_review_selection.py::test_only_selected_effects_are_previewed",
+        "assertion": ""
+      },
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_workout_sessions.py::test_approval_order",
+        "assertion": ""
+      }
+    ],
+    "TC-21": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_consolidation_contract.py::test_development_cluster_rejects_inherited_routing",
+        "assertion": ""
+      },
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_web.py::WebRoutesTest::test_tool_endpoint_requires_this_sites_login",
+        "assertion": ""
+      }
+    ],
+    "TC-2": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_workout_sessions.py::test_ownership",
+        "assertion": "SESSION_SCHEMA"
+      }
+    ],
+    "TC-27": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_workout_sessions.py::test_ownership",
+        "assertion": "SESSION_SCHEMA"
+      }
+    ],
+    "TC-49": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_workout_sessions.py::test_ownership",
+        "assertion": "SESSION_SCHEMA"
+      }
+    ],
+    "TC-3": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_workout_sessions.py::test_keys",
+        "assertion": "SESSION_SCHEMA"
+      }
+    ],
+    "TC-4": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_workout_sessions.py::test_keys",
+        "assertion": "SESSION_SCHEMA"
+      }
+    ],
+    "TC-5": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_workout_sessions.py::test_keys",
+        "assertion": "SESSION_SCHEMA"
+      }
+    ],
+    "TC-6": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_workout_sessions.py::test_sets",
+        "assertion": "SESSION_SCHEMA"
+      }
+    ],
+    "TC-7": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_workout_sessions.py::test_sets",
+        "assertion": "SESSION_SCHEMA"
+      }
+    ],
+    "TC-29": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_workout_sessions.py::test_sets",
+        "assertion": "SESSION_SCHEMA"
+      }
+    ],
+    "TC-47": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_workout_sessions.py::test_sets",
+        "assertion": "SESSION_SCHEMA"
+      }
+    ],
+    "TC-9": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_workout_sessions.py::test_corrupt",
+        "assertion": "SESSION_SCHEMA"
+      }
+    ],
+    "TC-22": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_workout_sessions.py::test_corrupt",
+        "assertion": "SESSION_SCHEMA"
+      }
+    ],
+    "TC-14": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_workout_sessions.py::test_readback",
+        "assertion": "SESSION_SCHEMA"
+      }
+    ],
+    "TC-15": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_workout_sessions.py::test_readback",
+        "assertion": "SESSION_SCHEMA"
+      }
+    ],
+    "TC-16": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_workout_sessions.py::test_readback",
+        "assertion": "SESSION_SCHEMA"
+      }
+    ],
+    "TC-17": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_workout_sessions.py::test_batch",
+        "assertion": "SESSION_SCHEMA"
+      }
+    ],
+    "TC-18": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_workout_sessions.py::test_batch",
+        "assertion": "SESSION_SCHEMA"
+      }
+    ],
+    "TC-19": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_workout_sessions.py::test_batch",
+        "assertion": "SESSION_SCHEMA"
+      }
+    ],
+    "TC-20": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_workout_sessions.py::test_atomic",
+        "assertion": "SESSION_SCHEMA"
+      }
+    ],
+    "TC-23": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_workout_sessions.py::test_schema",
+        "assertion": "SESSION_SCHEMA"
+      }
+    ],
+    "TC-24": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_workout_sessions.py::test_schema",
+        "assertion": "SESSION_SCHEMA"
+      }
+    ],
+    "TC-25": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_workout_sessions.py::test_twice",
+        "assertion": "SESSION_SCHEMA"
+      }
+    ],
+    "TC-26": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_workout_sessions.py::test_twice",
+        "assertion": "SESSION_SCHEMA"
+      }
+    ],
+    "TC-28": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_workout_sessions.py::test_integrity",
+        "assertion": "SESSION_SCHEMA"
+      }
+    ],
+    "TC-30": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_workout_sessions.py::test_partial",
+        "assertion": "SESSION_SCHEMA"
+      }
+    ],
+    "TC-31": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_workout_sessions.py::test_partial",
+        "assertion": "SESSION_SCHEMA"
+      }
+    ],
+    "TC-34": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_workout_sessions.py::test_partial",
+        "assertion": "SESSION_SCHEMA"
+      }
+    ],
+    "TC-32": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_workout_sessions.py::test_races",
+        "assertion": "SESSION_SCHEMA"
+      }
+    ],
+    "TC-33": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_workout_sessions.py::test_races",
+        "assertion": "SESSION_SCHEMA"
+      }
+    ],
+    "TC-50": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_workout_sessions.py::test_races",
+        "assertion": "SESSION_SCHEMA"
+      }
+    ],
+    "TC-35": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_workout_sessions.py::test_rollback",
+        "assertion": "SESSION_SCHEMA"
+      }
+    ],
+    "TC-36": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_workout_sessions.py::test_history",
+        "assertion": "SESSION_SCHEMA"
+      }
+    ],
+    "TC-37": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_workout_sessions.py::test_history",
+        "assertion": "SESSION_SCHEMA"
+      }
+    ],
+    "TC-52": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_workout_sessions.py::test_history",
+        "assertion": "SESSION_SCHEMA"
+      }
+    ],
+    "TC-53": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_workout_sessions.py::test_history",
+        "assertion": "SESSION_SCHEMA"
+      }
+    ],
+    "TC-54": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_workout_sessions.py::test_history",
+        "assertion": "SESSION_SCHEMA"
+      }
+    ],
+    "TC-62": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_workout_sessions.py::test_history",
+        "assertion": "SESSION_SCHEMA"
+      }
+    ],
+    "TC-66": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_workout_sessions.py::test_history",
+        "assertion": "SESSION_SCHEMA"
+      }
+    ],
+    "TC-38": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_workout_sessions.py::test_ordering",
+        "assertion": "SESSION_SCHEMA"
+      }
+    ],
+    "TC-55": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_workout_sessions.py::test_ordering",
+        "assertion": "SESSION_SCHEMA"
+      }
+    ],
+    "TC-56": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_workout_sessions.py::test_ordering",
+        "assertion": "SESSION_SCHEMA"
+      }
+    ],
+    "TC-74": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_workout_sessions.py::test_ordering",
+        "assertion": "SESSION_SCHEMA"
+      }
+    ],
+    "TC-39": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_workout_sessions.py::test_equipment",
+        "assertion": "SESSION_SCHEMA"
+      }
+    ],
+    "TC-40": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_workout_sessions.py::test_equipment",
+        "assertion": "SESSION_SCHEMA"
+      }
+    ],
+    "TC-48": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_workout_sessions.py::test_equipment",
+        "assertion": "SESSION_SCHEMA"
+      }
+    ],
+    "TC-41": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_workout_sessions.py::test_clock",
+        "assertion": "SESSION_SCHEMA"
+      }
+    ],
+    "TC-63": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_workout_sessions.py::test_clock",
+        "assertion": "SESSION_SCHEMA"
+      }
+    ],
+    "TC-64": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_workout_sessions.py::test_clock",
+        "assertion": "SESSION_SCHEMA"
+      }
+    ],
+    "TC-65": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_workout_sessions.py::test_clock",
+        "assertion": "SESSION_SCHEMA"
+      }
+    ],
+    "TC-67": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_workout_sessions.py::test_clock",
+        "assertion": "SESSION_SCHEMA"
+      }
+    ],
+    "TC-69": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_workout_sessions.py::test_clock",
+        "assertion": "SESSION_SCHEMA"
+      }
+    ],
+    "TC-72": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_workout_sessions.py::test_clock",
+        "assertion": "SESSION_SCHEMA"
+      }
+    ],
+    "TC-73": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_workout_sessions.py::test_clock",
+        "assertion": "SESSION_SCHEMA"
+      }
+    ],
+    "TC-42": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_workout_sessions.py::test_cutover",
+        "assertion": "SESSION_SCHEMA"
+      }
+    ],
+    "TC-59": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_workout_sessions.py::test_cutover",
+        "assertion": "SESSION_SCHEMA"
+      }
+    ],
+    "TC-60": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_workout_sessions.py::test_cutover",
+        "assertion": "SESSION_SCHEMA"
+      }
+    ],
+    "TC-43": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_workout_sessions.py::test_recovery",
+        "assertion": "SESSION_SCHEMA"
+      }
+    ],
+    "TC-76": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_workout_sessions.py::test_recovery",
+        "assertion": "SESSION_SCHEMA"
+      }
+    ],
+    "TC-44": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_workout_sessions.py::test_compat",
+        "assertion": "SESSION_SCHEMA"
+      }
+    ],
+    "TC-46": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_workout_sessions.py::test_compat",
+        "assertion": "SESSION_SCHEMA"
+      }
+    ],
+    "TC-45": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_workout_sessions.py::test_web",
+        "assertion": "SESSION_SCHEMA"
+      }
+    ],
+    "TC-51": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_workout_sessions.py::test_move",
+        "assertion": "SESSION_SCHEMA"
+      }
+    ],
+    "TC-70": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_workout_sessions.py::test_move",
+        "assertion": "SESSION_SCHEMA"
+      }
+    ],
+    "TC-71": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_workout_sessions.py::test_move",
+        "assertion": "SESSION_SCHEMA"
+      }
+    ],
+    "TC-75": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_workout_sessions.py::test_move",
+        "assertion": "SESSION_SCHEMA"
+      }
+    ],
+    "TC-77": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_workout_sessions.py::test_move",
+        "assertion": "SESSION_SCHEMA"
+      }
+    ],
+    "TC-78": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_workout_sessions.py::test_move",
+        "assertion": "SESSION_SCHEMA"
+      }
+    ],
+    "TC-57": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_workout_sessions.py::test_recommendations",
+        "assertion": "SESSION_SCHEMA"
+      }
+    ],
+    "TC-58": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_workout_sessions.py::test_recommendations",
+        "assertion": "SESSION_SCHEMA"
+      }
+    ],
+    "TC-61": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_workout_sessions.py::test_recommendations",
+        "assertion": "SESSION_SCHEMA"
+      }
+    ],
+    "TC-68": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_workout_sessions.py::test_recommendations",
+        "assertion": "SESSION_SCHEMA"
+      }
+    ]
+  },
+  "replacements": {}
+}
