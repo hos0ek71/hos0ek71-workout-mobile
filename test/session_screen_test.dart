@@ -35,6 +35,7 @@ class Sessions implements WorkoutRepository {
         },
         'get_routine' => {
           'exercises': [
+            {'name': 'OHP', 'count': 3, 'low': 6, 'high': 12, 'rest': 150},
             {'name': '벤치프레스', 'count': 3, 'low': 8, 'high': 12, 'rest': 150},
           ],
         },
@@ -83,5 +84,29 @@ void main() {
     expect(end['record'], 'a');
     expect(end.containsKey('performed_at'), isFalse);
     expect(end['key'], isNotEmpty);
+  });
+
+  testWidgets('DB36-04 종목 전환 전에 서버 초안 저장', (tester) async {
+    final api = Sessions();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: WorkoutScreen(repository: api)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    for (final label in ['어깨', '운동 시작']) {
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+    }
+    await tester.enterText(find.byType(TextField).first, '40');
+    await tester.enterText(find.byType(TextField).at(1), '10');
+    await tester.tap(find.byType(DropdownButton<int>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('벤치프레스').last);
+    await tester.pumpAndSettle();
+    final edits = api.events.where((x) => x['action'] == 'edit');
+    expect(edits, hasLength(1));
+    expect(edits.single['items'][0]['sets'][0]['reps'], '10');
+    expect(api.events.any((x) => x['action'] == 'commit'), isFalse);
   });
 }

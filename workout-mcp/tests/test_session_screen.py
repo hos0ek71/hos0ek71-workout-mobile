@@ -5,7 +5,11 @@ from playwright.sync_api import sync_playwright
 from test_workout_sessions import db, setup, make_app, ORIGIN
 
 
-def test_session_screen(db):
+import pytest
+
+
+@pytest.fixture
+def screen(db):
     setup(db)
     events = []
     with (
@@ -39,19 +43,38 @@ def test_session_screen(db):
 
         page.route('**/*', route)
         page.goto(ORIGIN + '/app')
-        page.get_by_text('어깨 · PUSH B', exact=False).first.click()
-        page.get_by_text('운동 시작', exact=True).click()
-        page.get_by_label('중량 1', exact=True).fill('40')
-        page.get_by_label('반복 1', exact=True).fill('10')
-        page.get_by_text('종목 완료', exact=True).click()
-        page.get_by_role('button', name='저장 미리보기', exact=True).click()
-        page.get_by_text('확정 저장', exact=True).click()
-        page.get_by_text('운동 끝내기', exact=True).click()
-        page.get_by_text('운동을 마쳤습니다.', exact=True).wait_for()
-        assert not any('performed_at' in e for e in events)
-        assert [
-            e['action']
-            for e in events
-            if e['action'] in ('start', 'complete', 'commit', 'close')
-        ] == ['start', 'complete', 'commit', 'close']
+        yield page, events
         browser.close()
+
+
+def test_session_screen(screen):
+    page, events = screen
+    page.get_by_text('어깨 · PUSH B', exact=False).first.click()
+    page.get_by_text('운동 시작', exact=True).click()
+    page.get_by_label('중량 1', exact=True).fill('40')
+    page.get_by_label('반복 1', exact=True).fill('10')
+    page.get_by_text('종목 완료', exact=True).click()
+    page.get_by_role('button', name='저장 미리보기', exact=True).click()
+    page.get_by_text('확정 저장', exact=True).click()
+    page.get_by_text('운동 끝내기', exact=True).click()
+    page.get_by_text('운동을 마쳤습니다.', exact=True).wait_for()
+    assert not any('performed_at' in e for e in events)
+    assert [
+        e['action']
+        for e in events
+        if e['action'] in ('start', 'complete', 'commit', 'close')
+    ] == ['start', 'complete', 'commit', 'close']
+
+
+def test_db36_04_switch_and_resume(screen):
+    page, events = screen
+    page.get_by_text('어깨 · PUSH B', exact=False).first.click()
+    page.get_by_text('운동 시작', exact=True).click()
+    page.get_by_label('중량 1', exact=True).fill('40')
+    page.get_by_label('반복 1', exact=True).fill('10')
+    page.get_by_label('종목', exact=True).select_option(index=1)
+    page.get_by_text('운동 목록', exact=True).click()
+    page.get_by_text('이어하기', exact=False).first.click()
+    page.get_by_text('OHP · 40 × 10', exact=False).first.wait_for()
+    assert len([x for x in events if x['action'] == 'edit']) == 1
+    assert not any(x['action'] == 'commit' for x in events)
