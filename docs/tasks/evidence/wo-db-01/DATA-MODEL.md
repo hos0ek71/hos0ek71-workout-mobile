@@ -8,7 +8,7 @@
 
 | 테이블과 현재 기본키 | 주요 값과 관찰한 계약 | 단계 2의 처리 |
 |---|---|---|
-| drafts (owner, id) | id는 v1:루틴:날짜 형식, revision 정수, data TEXT. 선택·미선택 기구별 초안, 미배정 값, 제거 종목과 세트 ID가 남을 수 있다. | 행과 문자열 원본을 보존한다. 충돌 시 오래된 쓰기를 거부한다. 미확정 값은 분석 행으로 옮기지 않는다. |
+| drafts (owner, id) | 위젯은 v1:루틴:날짜를 쓰지만 API는 임의 문자열 허용, revision 정수, data TEXT. 선택·미선택 기구별 초안, 미배정 값, 제거 종목과 세트 ID가 남을 수 있다. | 행과 문자열 원본을 보존한다. 충돌 시 오래된 쓰기를 거부한다. 미확정 값은 분석 행으로 옮기지 않는다. |
 | records (owner, workout_date, exercise) | routine·memo·record JSONB. 일반 종목의 중복은 저장한 record 전체로 비교한다. 이름이 같은 종목은 다른 루틴이라도 같은 날 같은 키를 쓴다. | 일반 원본 한 행에 조회용 기록 한 행. 기구 미지정과 Drive 출처, 과거 JSON에 포함된 명시적 장비 정보도 보존한다. |
 | equipment_records (owner, workout_date, slot_id, equipment_id) | routine·memo·record JSONB·confirmed_at. 중복은 weights, reps, unit, bodyweight를 비교한다. 표시명과 라벨이 바뀌어도 같은 기구 이력을 찾는다. | 같은 슬롯의 A/B는 각각 별개다. 날짜가 같을 때의 선택 기준인 confirmed_at을 보존한다. 이 값은 실제 운동 시각과 구분한다. |
 | confirmations (owner, token) | payload·result JSONB, created_at. 완료 결과 우선 재사용, 미처리는 생성 시각과 현재 루틴 및 관련 초안 검증 | 원래 행과 TTL을 계속 사용한다. 처리된 요청의 재전송은 새 확정 행을 만들지 않는다. |
@@ -31,7 +31,8 @@ erDiagram
     EQUIPMENT_RECORDS o|..o| WORKOUT_SESSIONS : equipment_source
     WORKOUT_SESSIONS ||--o{ EXERCISE_RECORDS : contains
     EXERCISE_RECORDS ||--|{ SET_RECORDS : sets
-    WORKOUT_SESSIONS o|..o| DRAFTS : session_draft
+    WORKOUT_SESSIONS ||--o| SESSION_DRAFTS : session_draft
+    OWNER_SCOPE ||..o{ DRAFTS : legacy
     WORKOUT_SESSIONS o|..o{ CONFIRMATIONS : previews
     CONFIRMATIONS o|..o{ EXERCISE_RECORDS : committed_batch
     ROUTINE_REVIEWS o|..o{ ROUTINE_PROPOSALS : selection
@@ -63,6 +64,7 @@ erDiagram
 | owner text, record_id uuid, session_id uuid | PK(owner,record_id), FK(owner,session_id) → workout_sessions. native의 record_id는 초안에서 서버가 발급한 수행 ID다. 세션 이동 금지. 같은 종목의 별도 수행은 새 ID다. |
 | exercise_id text NULL, exercise_name text NOT NULL | 확인된 안정 ID만 사용한다. 현재 명칭·별칭·legacy_name은 매핑 근거이며 미해결 시 ID는 NULL이다. 표시명 원문과 당시 분류 버전은 별도 보존한다. 이름에 UNIQUE 금지. |
 | slot_id, equipment_id, equipment_label text NULL | 당시 루틴 위치와 선택지를 구분한다. 신규 기구 선택 시 슬롯 필수, 당시 버전의 허용 목록과 대조. 브랜드·기구 유형은 키가 아니다. 과거 미지정/제거된 선택지도 유지한다. |
+| performed_at timestamptz NULL | 사용자가 확인한 개별 수행 시점. 이관 시 NULL. 시작·종료가 있으면 그 구간 안이어야 한다. 실제 순번과 시각이 역전되면 해당 쓰기나 종료를 거절한다. 승인 후 불변. |
 | actual_order integer NULL, planned_order integer NULL | 실제 순서는 사용자가 확인한 양의 순번만 저장한다. 실제값이 있을 때만 UNIQUE(owner,session_id,actual_order). 계획은 버전 스냅샷 기준이다. 승인 순서와 화면 배열로 실제 순번을 추측하지 않는다. |
 | batch_id uuid, committed_at timestamptz, payload_digest | 신규 승인마다 서버가 batch_id를 정해 결과와 수행에 함께 기록한다. 여러 종목이 같은 묶음일 수 있다. 토큰 원문은 수행에 두지 않는다. 원본 기구의 confirmed_at은 보존하고 일반 과거 행의 미상은 NULL이다. |
 | origin, memo, bodyweight, raw_ref | drive-import 등 원출처 및 메모, 맨몸 true/false/미상 보존. 기존 JSONB·표시 문자열·원본 셀은 부모의 원본 FK로 읽어 복제 최소화. 새 기록은 메모와 표시에 필요한 원값을 보존한다. 삭제 전 원본 의존 속성을 별도 무손실 이관한다. |
@@ -90,11 +92,34 @@ erDiagram
 
 ### 4. 기존 저장소 확장과 관리 상태
 
-- drafts.id는 신규만 `v2:<session_id>`를 사용한다. 소유자와 연결된 open 세션을 검증한다. v1 원문·revision은 유지한다. 날짜 키를 자동 변환하지 않는다. 초안의 입력 세트 ID와 확정 세트 키는 분리한다.
-- confirmations의 기존 PK와 만료·결과를 재사용한다. 신규 payload는 형식 버전·세션·세션 revision·초안 ID/revision·루틴 참조·선택한 수행 ID/값 지문·batch_id를 고정한다. 결과에 저장 ID와 확정 후 revision을 담는다. 원본 토큰을 외부에 기록하지 않는다.
-- v2 초안의 별도 수행 추가는 서버가 클라이언트 임시 키와 발급 ID의 대응을 초안에 유지한다. 동일 저장 재전송으로 ID를 새로 발급하지 않는다. 기존 v1 경로가 v2 ID를 직접 수정하지 못하도록 접두사·소유권·버전을 검증한다. 종료·취소 시 동일 잠금 안에서 잔여 입력과 revision을 재검사한다.
+**DB30-02 · 두 저장 경로**. 기존 get_draft/save_draft는 workout_private_drafts(owner,id)만 읽고 쓴다. v1, 임의 문자열, `v2:<UUID>` 모두 기존 검증과 재시도 규칙을 유지한다. 운영상 해당 ID 존재 여부는 미확인이다. 접두사 예약은 기존 입력을 가리고 같은 테이블의 구분 열 추가는 기존 PK와 쿼리를 바꿔야 한다. 별도 테이블의 DDL과 조회 비용을 감수해 둘을 격리한다.
+
+| workout_private_session_drafts | 제약과 동작 |
+|---|---|
+| owner text, session_id uuid | 복합 PK이자 workout_sessions의 두 열을 참조하는 FK, 삭제 제한. 인증 owner의 native open만 편집. 세션 API에서만 접근하며 기존 ID fallback 없음 |
+| revision bigint, data jsonb | 시작 시 빈 객체와 0. owner 잠금과 revision CAS로 변경당 +1. 수행별 임시 키→서버 ID, 기구별 값·미배정·메모·세트 ID·실제 시각과 순번 포함 |
+| 재시도 정보 | 마지막 편집의 기준 revision·정규화 지문·발급 ID를 함께 저장. 직후 동일 재전송만 같은 결과. 확정·이동 후 낡은 편집은 거절. 사용한 키와 확정 ID를 재발급하지 않는다 |
+
+- 기존 confirmations PK와 만료 유지. 신규 payload에 형식·목적·세션과 두 revision·루틴 참조·선택 ID와 값(시각·순번 포함)·batch_id·epoch를 고정한다. 결과에 저장 ID와 두 revision을 담는다. 성공 시 선택분만 제거하고 닫힌 초안은 읽기 전용이다. 완료 토큰은 소유권·목적 확인 후 원 결과만 돌려준다.
+- **DB-03** 버전 변경 시 사용자 확인 후 같은 owner 잠금에서 양쪽 open 상태·revision·새 버전·종목/기구 매핑을 검사한다. 대상 세션은 명시적으로 선택하거나 start_key로 생성한다. 이동 요청 키와 입력 지문·결과를 원 초안에 보존한다. 대상에 새 수행 ID로 값 복사, 원본 선택분 제거, 양쪽 초안 revision 증가와 영수증 기록을 한 트랜잭션으로 처리한다. 동일 요청은 완료 결과 우선, 다른 입력은 충돌. 동의 없음·제거 기구·충돌·실패 시 양쪽 불변. 잔여 입력이 없을 때만 원 세션을 종료하거나 빈 세션을 취소한다.
 - 기존 루틴 제안 토큰은 여전히 기록 확정과 분리한다. 신규 세션 변경으로 과거 점검 지문이 달라지면 새 미리보기는 stale 검증, 이미 발급된 동일 요청은 원래 TTL·취소·적용 계약을 따른다.
 - 관리 전용 migration_versions(version PK,checksum,applied_at), migration_progress(owner,source_kind PK 조합,버전,커서,상태,대조 건수) 및 계정별 단일 쓰기 모드(owner PK,mode,epoch)를 제안한다. 모드 갱신과 쓰기는 같은 owner 잠금 아래 수행한다. 관리 로그는 오류 종류·합계만 남긴다.
+
+### DB30-06 · PostgreSQL 쓰기 경계
+
+공통 DB 전체에서 구 쓰기 권한을 먼저 끊고, 이후 계정별 전환을 진행한다. 아직 전환하지 않은 계정도 새 서버의 호환 API로 쓴다. 기존 앱은 mode를 무시할 수 있고 단순 CHECK는 다른 테이블과 토큰의 동시 반영을 보장하지 않는다. 트리거 방식은 모든 관련 테이블과 관리 경로에서 예외를 유지해야 한다. 역할 분리와 전용 저장 함수로 쓰기 지점을 제한하는 안을 권장한다. 아래는 합성 환경의 목표 권한이며 실제 권한은 미확인이다.
+
+| 주체 | 전환 준비 중 | 차단 이후 |
+|---|---|---|
+| 구 웹·MCP·재배포·배치·Drive 및 연결 풀 | 기존 원본 직접 DML, 초기화 DDL·소유권·상속·PUBLIC·기본 권한·기존 함수 실행권까지 조사 | 기존 로그인과 풀을 격리하고 직접 DML·DDL·함수 실행·역할 전환 권한 없음 |
+| 신규 웹·MCP·점검·정리 작업 | 별도 로그인·풀, 호환 쓰기 | 허용된 저장 함수만 EXECUTE. 원본 두 종류·양쪽 초안·토큰·루틴·제안·점검·세션·수행·세트·모드 직접 변경 불가 |
+| 신규 Drive | 별도 로그인, 기존 계정 선택 유지 | 전용 이관 함수만 실행, 충돌 검사와 원본·파생 동시 반영 |
+| 관리·백필·복구 | 분리된 관리 주체만 DDL과 진행 상태, 원본 읽기와 파생 채우기 | 전환 시 백필 쓰기 회수, 복구는 검증된 세션 지원판만. 합성 Flutter는 별도 임시 DB |
+
+1. 테이블 소유자는 로그인 불가, 함수 소유자는 최소 권한의 별도 NOLOGIN 역할. SECURITY DEFINER는 신뢰 스키마로 search_path 고정, 객체명 한정, PUBLIC 실행 회수. 구 자격으로 새 역할을 얻지 못하도록 분리한다. 서버 시작 DDL도 관리로 이관한다. 공유 자격·소유자·우회 권한을 분리할 수 없으면 중단한다.
+2. 구 요청 유입과 재접속을 막고 로그인·상속 권한 회수 후 풀과 기존 백엔드를 배출하거나 종료한다. 미완료 쓰기·prepared transaction·예약 작업을 확인해 커밋분 대조 또는 롤백을 끝낸다. 기존 연결·준비문·새 연결·지연 재시도의 차단 증명이 없으면 전환 금지. 마지막 대조 전에 구 쓰기 가능 구간을 닫는다.
+3. 새 함수는 동일 owner 잠금 획득 후 최신 mode/epoch를 읽는다. 전환은 같은 잠금에서 최종 양방향 대조와 epoch 증가를 함께 커밋한다. 오래된 스냅샷은 재시작한다. 선행 승인은 대조에 포함하고 후행 stale 요청은 쓰기 없이 재조회한다. 완료 토큰은 재실행하지 않는다. 기존 epoch 없는 v1 토큰은 호환 함수에서만 현재 모드·기존 조건·충돌을 다시 검사한다. 신규 v1 쓰기는 원본과 이관본·토큰 결과를 함께, native는 세션 경로만 커밋한다.
+4. 차단 후에도 구 API는 지원 서버로만 연결한다. native 시작·초안 포함 첫 신규 쓰기 전에는 전환을 취소하고 재대조 후 원본 읽기로 복귀할 수 있다. 한 계정이라도 신규 쓰기가 있으면 전역 구 권한 복원 금지. 이후 장애에서 세션 지원 복구판이 없으면 쓰기를 멈춘다.
 
 ### 5. 단계별 운영 상태와 읽기 기준
 
