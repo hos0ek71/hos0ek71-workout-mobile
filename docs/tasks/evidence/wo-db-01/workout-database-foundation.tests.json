@@ -885,8 +885,8 @@
       "type": "integration",
       "precondition": "native 오전·저녁 확정과 별도 open 초안 rev3",
       "input": "신규 조회 장애·재시작",
-      "action": "세션 읽기·토큰 재시도를 지원하는 이전 안정판으로 복구 후 완료 토큰 재전송",
-      "expected": "오전·저녁 및 미확정 초안 보존, 새 쓰기 재개 전 대조 완료",
+      "action": "TC-76의 전체 복구 자격(세션 읽기·초안·승인 토큰·완료 영수증·원본 복구 포함)을 검증한 이전 안정판으로 복구 후 완료 토큰과 완료 이벤트 재전송",
+      "expected": "오전·저녁 및 미확정 초안 보존, 새 쓰기 재개 전 대조 완료, 일부 기능만 지원하는 판은 전환과 쓰기 재개 차단",
       "side_effects": "구 날짜 테이블 단독 복귀 0",
       "required": true,
       "red_expectation": "new_behavior"
@@ -1413,7 +1413,7 @@
       ],
       "type": "integration",
       "precondition": "DB30-11 · 이전 버전의 미확정 서버 초안",
-      "input": "미동의·타 계정·신규 ID·값 변경·만료·재버전 변경·저장 실패, 유효 이동과 복구 승인 경합, 날짜 없는 사후 초안의 운동일 최초 선택",
+      "input": "미동의·타 계정·신규 ID·값 변경·만료·재버전 변경·저장 실패, 유효 이동과 복구 승인 경합, 날짜 없는 사후 초안의 운동일 최초 선택, 이미 지정한 운동일의 첫 확정 전 정정(TC-75)",
       "action": "두 잠금 순서, 복구 중 실패와 응답 유실 뒤 재시도",
       "expected": "선행 이동이면 원본 복구 불가, 선행 복구면 이동 불가. 구 미사용 토큰은 거절, 최신 기준 새 복구 미리보기 가능. 실패는 양쪽 불변, 성공 재전송은 최초 결과 날짜 없는 사후 초안은 운동일만 최초 지정한 후 원본 값으로 복구 가능.",
       "side_effects": "동일 수행 이중 귀속·부분 커밋·무단 쓰기 0",
@@ -1434,7 +1434,7 @@
       "type": "integration",
       "precondition": "DB30-12 · 같은 서버 최초 수신 10:05:00Z, 세트/종목 각각",
       "input": "10:00 클릭 후 지연, 10:05 즉시 클릭. 서버 발급 후 5초 직전·정각·직후, 누락·오프라인 재전송·시계 역전·증표 변조·타 대상; 별도 A [10:00:00,10:00:04], B [10:00:03,10:00:05]와 B 하한 04·05초 변형",
-      "action": "실시간 완료 처리 후 시각 출처·표시·최근·PR·모의 근거 대조",
+      "action": "실시간 완료 처리 후 시각 출처·표시·최근·PR·모의 근거 대조 및 TC-74에서 독립 순번과 조합",
       "expected": "5분 지연·누락·지연 재전송·역전·5초 초과는 unknown, 즉시 및 유효 5초 이하는 live_completion. 변조·대상 불일치는 거절. 서로 겹친 시간 범위만으로 최신 단정 금지 (독립 순번 없는 경우 B 하한 03·04초는 보류, 05초만 B 최신)",
       "side_effects": "수신 순서 기반 목표·PR·추천 0",
       "required": true,
@@ -1458,6 +1458,67 @@
       "action": "원 세션·이동·복구 후 영수증과 시각·revision·토큰 결과 대조",
       "expected": "동일 원요청은 최초 결과·시각 유지, 변조·타 계정 차단, 승인 선행 후 영수증 없는 늦은 완료는 거절, 실패 시 영수증도 없음",
       "side_effects": "재전송으로 초안 복원·기록·revision 변경·중복 표본 0",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-74",
+      "requirements": [
+        "AC-10",
+        "AC-11"
+      ],
+      "categories": [
+        "boundary",
+        "invalid_input",
+        "regression"
+      ],
+      "type": "integration",
+      "precondition": "DB30-13 · TC-72의 동일 세션 A [00,04], B [03,05]초, 표시값 A 04·B 05",
+      "input": "실제 B→A, A→B, 순번 없음 각각. B 하한 04·05초, 세트와 종목의 수신 역전, 독립 순서 순환도 포함",
+      "action": "승인 순서 교환 후 종료·이력·PR·모의 입력·복구 승인 대조",
+      "expected": "겹침·경계 접촉은 B→A면 A 최신, A→B면 B 최신, 순번 없으면 미상. B 하한 05면 B 최신이며 B→A는 모순으로 거절. 세트와 종목의 가능한 겹침 허용, 분리 역전·순환 거절",
+      "side_effects": "표시 시각만으로 거절·최신 확정 0, 모순 시 기존 승인·revision 불변",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-75",
+      "requirements": [
+        "AC-9",
+        "AC-10",
+        "AC-11"
+      ],
+      "categories": [
+        "concurrency",
+        "state_transition",
+        "failure_recovery"
+      ],
+      "type": "integration",
+      "precondition": "DB30-14 · 사후 초안에 서울 12/11 오선택, 첫 승인 전 v7→v8, 원 세션 복구 미리보기 발급",
+      "input": "12/12 정정과 구 복구 승인 경합. 직접 지정 00:20 재확인·미상 선택·취소, 반복 날짜 변경, 타 계정과 일반 값 변조",
+      "action": "양 순서 재생 후 날짜·원본 지문·세트·시각 출처·양 revision·집계·토큰 검사",
+      "expected": "정정 우선은 양 revision +1, 구 토큰 거절, 재확인 시 12/11 15:20Z 또는 명시적 미상, 새 승인 후 12/12만 1회 집계. 승인 우선은 12/11 유지, 날짜 정정 불가. 취소·무권한·변조는 불변",
+      "side_effects": "자동 시각 이식·중복 집계·다른 값 편집 0",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-76",
+      "requirements": [
+        "AC-10",
+        "AC-12"
+      ],
+      "categories": [
+        "failure_recovery",
+        "idempotency",
+        "regression"
+      ],
+      "type": "integration",
+      "precondition": "DB30-15 · 일회용 PostgreSQL에서 TC-43과 TC-73 응답 유실 후 승인·종료, 별도 원 세션 미처리·처리 완료 복구 토큰과 날짜 정정 이력",
+      "input": "영수증 조회·복구 기준·미처리 토큰·시각 범위·일별 목표·권한 중 하나씩 빠진 판 및 전체 지원판",
+      "action": "활성화 전 복원 리허설과 장애 후 재개 양쪽에서 원본 대조, 동일 완료 이벤트·복구 승인 재전송, stale epoch 및 만료도 검사",
+      "expected": "누락판은 전환 및 재개 차단. 지원판은 최초 영수증·완료 결과 동일, 유효 미처리는 재검사 후 한 번만 승인, stale·만료는 새 복구 미리보기 필요. 대조 후 허용 함수로만 재개",
+      "side_effects": "TTL 재시작·초안 부활·구 쓰기·승인 이중 집계 0",
       "required": true,
       "red_expectation": "new_behavior"
     }
