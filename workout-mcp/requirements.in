@@ -7,3 +7,6 @@ PyJWT[crypto]>=2.10,<3
 starlette>=1.3.1,<2
 langgraph>=1,<2
 langchain-core>=1,<2
+# Python >=3.11. Keep the SDK and tracing client free of the orjson dependency.
+langgraph-sdk>=0.4.17,<0.5
+langsmith>=0.16.12,<1
