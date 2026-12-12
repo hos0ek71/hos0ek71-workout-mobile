@@ -42,6 +42,8 @@ def same_value(observed, supplied):
 
 
 def citations(row, projection, *, target=None, required=True):
+    if 'daily_evidence' in projection.model:
+        require(target and row['reason'] in ('decline','priority') and row['uncertainty']=='','invalid_evidence')
     references = row['facts']
     require(type(references) is list and (not required or references), 'invalid_evidence')
     evidence = []
@@ -230,6 +232,18 @@ def resolve(output, projection, report):
         candidates[key] = {'id': key, 'kind': kind, 'exercise': target['name'], 'before': before,
                            'after': after, 'priority': priority, 'requires': dependencies[key], **refs}
         candidates[key]['validation'], reason = assess_change(target, kind, after, refs, projection)
+        if 'daily_evidence' in projection.model:
+            scope=projection.model['daily_evidence'][target_id]
+            covered={g['equipment'] for g in scope}=={o['id'] for o in target['equipment']}
+            if row['reason']=='decline':
+                valid=covered and bool(scope) and all(g['decline'] and g['fact'] in refs['evidence_ids'] for g in scope)
+                valid=valid and kind=='rest_seconds' and after==before+15 and target_id+'-rest' in refs['evidence_ids']
+                candidates[key]['reason']='동일 조건의 운동일별 수행 하락을 확인했습니다.'
+            else:
+                valid=kind=='position' and after<before and target['muscle']==projection.model['priority'] and target_id+'-position' in refs['evidence_ids']
+                candidates[key]['reason']='우선 부위의 운동을 앞에 배치합니다.'
+            if not valid:
+                reason='비교 가능한 운동일이나 변경 근거가 부족합니다.'
         if reason:
             withheld[key] = reason
 

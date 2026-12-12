@@ -455,6 +455,7 @@ function renderRetainedRecords() {
     ? `보존 종목: ${names.join(', ')} · 현재 루틴의 저장 대상에서 제외됩니다. 임시 기록 복사에서 입력값을 확인할 수 있습니다.` : '';
 }
 let choicesRequest=0;
+// Browser session module
 let startedChoices=false;
 function showChoices(d) {
   const neon=d.mode==='neon-demo';
@@ -464,7 +465,7 @@ function showChoices(d) {
   const buttons=d.routines.map(r=>{
     const button=make('button',r.label);
     button.disabled=busy;
-    button.onclick=()=>select(r.id);
+    button.onclick=()=>d.session_enabled && !embedded && window.workoutWeb && r.id!=='REST' ? openSessionEditor(r) : select(r.id);
     const history=make('small',undefined,'choice-history');
     if (r.last_workout_status==='recorded') {
       const days=r.days_since_last_workout;
@@ -522,6 +523,7 @@ function returnToChoices() {
 
 window.workoutWeb?.setSessionVisibilityListener(visible=>{
   if (!visible) {
+    $('sessionEditor')?.remove();
     choicesRequest++;
     setChoiceHistoryText('');
   } else if (startedChoices && !$('selector').hidden) {

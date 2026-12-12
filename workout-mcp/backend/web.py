@@ -76,6 +76,7 @@ class SessionTokenVerifier:
 
 def _page(issuer, publishable_key, *, agent_enabled=False, agent_mode='synthetic', review_enabled=False):
     widget = (FRONTEND / 'widget.html').read_text(encoding='utf-8')
+    widget=widget.replace('// Browser session module', (FRONTEND / 'session-editor.js').read_text(encoding='utf-8'))
     clerk = escape(issuer.rstrip('/') + '/npm', quote=True)
     publishable_key = escape(publishable_key, quote=True)
     head = (
@@ -110,6 +111,7 @@ def add_web_routes(api, service, *, issuer, origin, verifier, publishable_key, a
     }
     if hasattr(service,'session'):
         tools['workout_session']=service.session
+        tools['open_workout']=service.browser_choices
     if hasattr(service, 'progress'):
         tools['get_progress'] = service.progress
     manifest = {

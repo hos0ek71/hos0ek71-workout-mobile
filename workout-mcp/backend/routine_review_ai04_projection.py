@@ -60,6 +60,8 @@ def project(snapshot, profile, report):
     values = {k: a['metrics'] for k, a in results.items()}
     facts, targets, evidence_text = {}, {}, {}
     wire_targets = []
+    daily=any('session_group' in r for r in snapshot['records'])
+    evidence={}
 
     def fact(axis, key, value, unit, origin, *, basis='workout_records', target=None, caption, display=None):
         item = {'id': key, 'axis': axis, 'origin': origin, 'basis': basis, 'value': value, 'unit': unit}
@@ -122,6 +124,7 @@ def project(snapshot, profile, report):
     for number, ex in enumerate(exercises, 1):
         alias = f't{number}'
         metadata = lookup_exercise(ex['name'])
+        evidence[alias]=[]
         before = {'sets': ex['sets'], 'reps': [ex['reps_min'], ex['reps_max']],
                   'rest_seconds': ex['rest_seconds'], 'position': number}
         equipment = []
@@ -145,6 +148,16 @@ def project(snapshot, profile, report):
                          caption=f"{ex['name']} · {s['equipment'] or '기본'} · {s['last_date']} · {label}",
                          display=s['label'] if suffix == 'status' else None)
                 totals = s['recent_segment_totals']
+                if daily:
+                    key=segment+'-days'
+                    n=s['comparable_samples']
+                    fact('progression',key,n,'days','derived',target=alias,caption=ex['name']+' · 비교 운동일')
+                    decline=n>=6 and s['status']=='down' and s['unit_class']!='unspecified'
+                    data=dict(fact=key,days=n,observations=s['observations'],decline=decline,equipment=equip,
+                              comparable=n>=2,trend_eligible=n>=6)
+                    if n>=6:data['trend']=totals
+                    else:totals=totals[-2:]
+                    evidence[alias].append(data)
                 assessed = s['status'] in ('up', 'down', 'hold', 'stall')
                 eligible = (s['kind'] in ('weighted', 'bodyweight') and s['unit_class'] != 'unspecified'
                             and (assessed or s['status'] in ('adapting', 'collecting', 'weight_up')))
@@ -209,4 +222,8 @@ def project(snapshot, profile, report):
     model = {'goal': profile['goal'], 'priority': profile['priority'], 'axes': axes,
              'targets': wire_targets, 'facts': list(facts.values()), 'limits': limits,
              'science': wire_science, 'missing': missing}
+    if daily:
+        model['daily_evidence']=evidence
+        model['reason_codes']=['decline','priority']
+        axes['progression']['unit']='comparable_days'
     return Projection(model, facts, targets, papers, evidence_text)

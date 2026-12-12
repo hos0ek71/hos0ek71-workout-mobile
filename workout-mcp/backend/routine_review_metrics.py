@@ -121,7 +121,18 @@ def tracks(exercise, routine_id, rows, today, version, *, include_comparison=Fal
                       'mass' if record.get('unit') in ('kg', 'lb') else 'unspecified')
         by_track[(option or '', unit_class, row.get('routine_version') is not None)].append(row)
     series = []
-    for (option, unit_class, version_known), records in sorted(by_track.items()):
+    daily=any('session_group' in r for r in rows)
+    groups=[]
+    for key, records in sorted(by_track.items()):
+        if not daily:
+            groups.append((key,records,len(records)))
+            continue
+        from .session_history import daily_groups
+        native=[r for r in records if 'session_group' in r and all(r['target'][k]==exercise[k] for k in r['target'])]
+        excluded[key[0] or None]+=len(records)-len(native)
+        for block in daily_groups(native,exercise):
+            groups.append((key,[entries[0] for n,entries in block],sum(1 for r in native if progress.Session(r['date'],r['record'],exercise['sets'],exercise['reps_min'],exercise['reps_max']).key==progress.Session(block[0][1][0]['date'],block[0][1][0]['record'],exercise['sets'],exercise['reps_min'],exercise['reps_max']).key)))
+    for (option, unit_class, version_known), records,observations in groups:
         records.sort(key=lambda r: r['date'])
         current = progress.analyze(exercise['name'], records, exercise['sets'], exercise['reps_min'],
                                    exercise['reps_max'], today, detail=True)
@@ -142,6 +153,11 @@ def tracks(exercise, routine_id, rows, today, version, *, include_comparison=Fal
                        'three_at_top': len(tops) >= 3 and all(tops[-3:]),
                        'three_extra': len(segment) >= 3 and all(len(s['reps']) > exercise['sets']
                                                                for s in segment[-3:])})
+        if daily:
+            series[-1].update(observations=observations,daily=True)
+            if unit_class=='unspecified':
+                series[-1].update(status='collecting',label='단위 미지정',detail='단위 확인 필요',comparable_samples=0)
+                segment=[]
         if include_comparison:
             # Same segment/window as progress._status; a new-weight event is not
             # evidence of a decline against sessions at the previous weight.

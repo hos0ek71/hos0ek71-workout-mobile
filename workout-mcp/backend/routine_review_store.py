@@ -108,5 +108,9 @@ class ReviewStore:
                 # Unspecified and two different equipment options can all be legitimate on one day.
                 identity = (rid, recorded_day, name)
             records[identity] = item
+        if session_migration.reading(connection):
+            from .session_history import review_rows
+            for i,item in enumerate(review_rows(connection,owner,routine,day,start,names)):
+                records[('session',i)]=item
         return {'routine': routine, 'today': day.isoformat(), 'base_version': version,
                 'routines': public, 'records': list(records.values())}

@@ -16,11 +16,17 @@ class NeonWorkoutService(Service):
         super().__init__(None, None, draft_store=store)
         self.store = store
 
+    def browser_choices(self,routine=None):
+        return self._choices(routine, browser=True)
+
     def session(self,action,**data):
         from .session_db import dispatch
         return dispatch(self,action,**data)
 
     def open(self, routine=None):
+        return self._choices(routine, browser=False)
+
+    def _choices(self, routine, *, browser):
         day = date.fromisoformat(today())
         configs = self.routines()
         workout_ids = [rid for rid, config in configs.items() if config['exercises']]
@@ -48,7 +54,10 @@ class NeonWorkoutService(Service):
                 'last_workout_date': last.isoformat() if last is not None else None,
                 'days_since_last_workout': (day - last).days if last is not None else None,
             })
-        return {'mode': self.mode, 'date': day.isoformat(), 'routines': routines, 'requested': routine}
+        result = {'mode': self.mode, 'date': day.isoformat(), 'routines': routines, 'requested': routine}
+        if browser and getattr(dates,'sessions_enabled',False):
+            result['session_enabled']=True
+        return result
 
     def routine(self, routine):
         config = self.routine_config(routine)

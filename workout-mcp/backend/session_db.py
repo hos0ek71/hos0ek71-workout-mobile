@@ -273,7 +273,7 @@ class Commands:
                 order by workout_date desc,started_at desc,session_id desc""",(self.owner,))])
         if action in ('history','targets'):
             from . import session_history
-            return (session_history.history if action=='history' else session_history.targets)(self,**data)
+            return session_history.history(self,**data) if action=='history' else {'targets':session_history.targets(self,**data)}
         return self.change(action,**data)
 
 

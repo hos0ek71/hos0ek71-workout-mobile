@@ -64,6 +64,12 @@ def track(rows,as_of):
     t=ref['target']
     blocks=daily_groups(rows,t)
     chosen=latest(rows)
+    # Tied latest attempts may be indistinguishable for this comparison.
+    if not chosen:
+        last_day=max(r['date'] for r in rows)
+        tied=[r for r in rows if r['date']==last_day]
+        if len({digest((r['record']['weights'],r['record']['reps'])) for r in tied})==1:
+            chosen=tied[0]
     groups=[]
     for block in blocks:
         series=[entries[0] for _,entries in block]
@@ -132,4 +138,18 @@ def targets(cmd,routine,day):
             result.append(dict(name=name,equipment_id=opt.get('id'),sets=values))
     cmd.c.execute('insert into workout_private_daily_targets values(%s,%s,%s,%s,%s)',(*args,Jsonb(result)))
     return result
+
+
+def review_rows(c,owner,routine,day,start,names):
+    """Anonymize the grouping, preserving multiple identical sessions."""
+    groups=defaultdict(list)
+    for r in observations(c,owner):
+        if r['source']!='native' or r['date']>day.isoformat():continue
+        if r['date']<start.isoformat() and (r['routine']!=routine or r['exercise'] not in names):continue
+        item={k:r[k] for k in ('date','routine','exercise','slot_id','equipment_id','state','order','started_at','ended_at','performed_at','time_source','target','version')}
+        item['record']={k:r['record'][k] for k in ('weights','reps','unit','bodyweight')}
+        item['routine_version']=int(r['version']) if r['version'].isdigit() else 0
+        groups[r['session']].append(item)
+    canonical=sorted([sorted(items,key=digest) for items in groups.values()],key=digest)
+    return [dict(x,session_group=i) for i,entries in enumerate(canonical) for x in entries]
 

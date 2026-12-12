@@ -83,6 +83,9 @@ def make_app(*, review=False, chat=False, review_ai04=None):
                     api.state.review = FixtureReviewService(service, review_ai04, fixture_analyzer)
                 else:
                     seed(service)
+                    service.store.install_history()
+                    for action in ('backfill','read','activate'):
+                        service.store.migrate(action)
             api.state.service = service
             if review:
                 if not fixture_analyzer:
@@ -170,7 +173,7 @@ def make_app(*, review=False, chat=False, review_ai04=None):
                 raise Blocked('미리보기 이후 루틴이 바뀌었습니다. 최신 루틴을 다시 조회하세요.')
             return service.propose_routines(routines, note)
 
-        methods = {'open_workout': service.open, 'get_routine': service.routine,
+        methods = {'workout_session': service.session, 'open_workout': service.browser_choices, 'get_routine': service.routine,
                    'get_draft': service.draft, 'save_draft': service.save_draft,
                    'prepare_save': service.prepare, 'commit_save': service.commit,
                    'get_progress': service.progress, 'list_routines': service.list_routines,

@@ -17,6 +17,10 @@ from .workbook import Blocked
 STALE_ROUTINE = '루틴이 바뀌었습니다. 저장 미리보기를 다시 열어 주세요.'
 
 
+class WorkoutDates(dict):
+    sessions_enabled = False
+
+
 class LastWorkoutLookupFailed(Blocked):
     """The routine list can still be used when only the date lookup fails."""
 
@@ -213,11 +217,14 @@ class PostgresWorkoutStore:
         owner = owner_key()
         try:
             with self.connect() as connection:
-                if migration.reading(connection):
-                    return dict(connection.execute("""select routine,max(workout_date) from workout_private_history
+                mode, _ = migration.state(connection)
+                if mode in ("read", "active"):
+                    dates = WorkoutDates(connection.execute("""select routine,max(workout_date) from workout_private_history
                         where owner=%s and routine=any(%s) and workout_date<=%s
                         and (source_kind<>'ordinary' or record->>'source' is distinct from 'drive-import') group by routine""",
                         (owner,routine_ids,day)))
+                    dates.sessions_enabled = mode == "active"
+                    return dates
                 rows = connection.execute(
                     'SELECT routine, MAX(workout_date) FROM ('
                     'SELECT routine, workout_date FROM workout_private_records '
