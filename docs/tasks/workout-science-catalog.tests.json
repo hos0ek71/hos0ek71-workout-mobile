@@ -1,0 +1,248 @@
+{
+  "schema_version": 1,
+  "task_id": "WO-SCIENCE-01",
+  "spec_path": "docs/tasks/workout-science-catalog.md",
+  "base_sha": "a411313c5914134827108cc02e2c865032bbf5ef",
+  "requirements": [
+    {
+      "id": "AC-1",
+      "description": "서지·근거 무결성"
+    },
+    {
+      "id": "AC-2",
+      "description": "목표·관측 조건별 선택"
+    },
+    {
+      "id": "AC-3",
+      "description": "실제 추천 경로의 개별 인용"
+    },
+    {
+      "id": "AC-4",
+      "description": "변경 권한 보존"
+    },
+    {
+      "id": "AC-5",
+      "description": "미제공 출처 거절"
+    },
+    {
+      "id": "AC-6",
+      "description": "등록 가능한 합성 레시피에서 기구 비교 문헌의 개별 인용"
+    },
+    {
+      "id": "AC-7",
+      "description": "기구 유형·브랜드 독립성과 결정성"
+    },
+    {
+      "id": "AC-8",
+      "description": "정상 증량 상태 전이와 관련 논문 선택"
+    }
+  ],
+  "categories": {
+    "normal": {
+      "applicability": "applicable",
+      "reason": "정상 연구 선택·인용"
+    },
+    "boundary": {
+      "applicability": "applicable",
+      "reason": "기록 없음과 비교/기구 분기"
+    },
+    "data_quality": {
+      "applicability": "applicable",
+      "reason": "서지·조건·근거 등급과 출처 확인"
+    },
+    "invalid_input": {
+      "applicability": "applicable",
+      "reason": "제공하지 않은 논문"
+    },
+    "authorization": {
+      "applicability": "applicable",
+      "reason": "변경 자격 및 승인 경계"
+    },
+    "state_transition": {
+      "applicability": "applicable",
+      "reason": "새 중량 적응에서 성공으로의 상태 전이"
+    },
+    "idempotency": {
+      "applicability": "applicable",
+      "reason": "같은 입력의 연구 선택"
+    },
+    "concurrency": {
+      "applicability": "not_applicable",
+      "reason": "정적 자료 조회, 공유 쓰기 없음"
+    },
+    "failure_recovery": {
+      "applicability": "applicable",
+      "reason": "잘못된 인용의 거절"
+    },
+    "feature_isolation": {
+      "applicability": "applicable",
+      "reason": "배경 문헌과 실행 근거 구분"
+    },
+    "regression": {
+      "applicability": "applicable",
+      "reason": "기존 추천 정책과 개인 모델 전송 경계"
+    },
+    "external_services": {
+      "applicability": "applicable",
+      "reason": "합성 모의 transport와 실제 DTO 비교"
+    }
+  },
+  "test_cases": [
+    {
+      "id": "TC-1",
+      "requirements": [
+        "AC-1"
+      ],
+      "categories": [
+        "normal",
+        "data_quality",
+        "regression"
+      ],
+      "type": "unit",
+      "precondition": "고정된 합성 운동 자료와 로컬 문헌",
+      "input": "서지·근거 무결성",
+      "action": "카탈로그 및 선택 결과 조회",
+      "expected": "신규 14편과 기존 12편의 고유 ID·DOI, 10개 주제와 근거 수준·조건·한계·버전을 확인한다.",
+      "side_effects": "실제 추론·루틴 적용 0회",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-2",
+      "requirements": [
+        "AC-2"
+      ],
+      "categories": [
+        "normal",
+        "boundary",
+        "idempotency"
+      ],
+      "type": "unit",
+      "precondition": "고정된 합성 운동 자료와 로컬 문헌",
+      "input": "목표·관측 조건별 선택",
+      "action": "카탈로그 및 선택 결과 조회",
+      "expected": "목표·기록·정체와 제공 순서를 확인한다. 브랜드 선택지 1개/2개만으로 기구 비교 논문을 선택하지 않는다.",
+      "side_effects": "실제 추론·루틴 적용 0회",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-3",
+      "requirements": [
+        "AC-3"
+      ],
+      "categories": [
+        "normal",
+        "external_services"
+      ],
+      "type": "integration",
+      "precondition": "고정된 합성 운동 자료와 로컬 문헌",
+      "input": "실제 추천 경로의 개별 인용",
+      "action": "모의 모델 응답을 실제 추천 경로에서 처리",
+      "expected": "합성 응답이 유지·개선·판단 보류에서 각각 신규 출처 ID를 인용하면 서버 원문 정보와 채점 근거까지 보존한다.",
+      "side_effects": "실제 추론·루틴 적용 0회",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-4",
+      "requirements": [
+        "AC-4"
+      ],
+      "categories": [
+        "authorization",
+        "feature_isolation",
+        "regression"
+      ],
+      "type": "integration",
+      "precondition": "고정된 합성 운동 자료와 로컬 문헌",
+      "input": "변경 권한 보존",
+      "action": "모의 모델 응답을 실제 추천 경로에서 처리",
+      "expected": "신규 문헌만으로 휴식 변경을 제안하면 보류하고 기존 적격 근거를 함께 제시한 변경은 기존 정책대로 선택 가능하다. 기존 네 변경 종류 모두에 신규 문헌 단독 권한이 없다.",
+      "side_effects": "실제 추론·루틴 적용 0회",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-5",
+      "requirements": [
+        "AC-5"
+      ],
+      "categories": [
+        "invalid_input",
+        "failure_recovery"
+      ],
+      "type": "integration",
+      "precondition": "고정된 합성 운동 자료와 로컬 문헌",
+      "input": "미제공 출처 거절",
+      "action": "모의 모델 응답을 실제 추천 경로에서 처리",
+      "expected": "다른 목표에만 제공되는 실재 논문의 ID를 주입하면 전체 응답을 거절하고 후보가 비어 있다.",
+      "side_effects": "실제 추론·루틴 적용 0회",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-6",
+      "requirements": [
+        "AC-6"
+      ],
+      "categories": [
+        "normal",
+        "external_services",
+        "authorization"
+      ],
+      "type": "integration",
+      "precondition": "공개 합성 루틴, 외부 호출 없음",
+      "input": "PUSH A, 근력·근비대 또는 유지 목표",
+      "action": "정식 합성 레시피로 모델 요청을 조립하고 모의 응답과 채점 자료를 확인",
+      "expected": "기구 비교 문헌이 해당 목표에서만 제공되고, 실제 제공한 개별 출처가 결과와 연결",
+      "side_effects": "실제 추론·기록 변경 0건",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-7",
+      "requirements": [
+        "AC-7"
+      ],
+      "categories": [
+        "boundary",
+        "data_quality",
+        "idempotency",
+        "feature_isolation"
+      ],
+      "type": "integration",
+      "precondition": "공개 합성 루틴, 외부 호출 없음",
+      "input": "알려진 머신 및 프리웨이트, 단일 유형, 두 하이로우 브랜드, 케이블·맨몸·미분류",
+      "action": "브랜드 수·순서 및 종목 유형을 바꾸고 목록을 대조",
+      "expected": "동일 루틴의 명확한 두 유형과 연구 목표에만 선택. 원본 기록·식별자 보존",
+      "side_effects": "실제 추론·기록 변경 0건",
+      "required": true,
+      "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-8",
+      "requirements": [
+        "AC-8"
+      ],
+      "categories": [
+        "state_transition",
+        "normal",
+        "boundary",
+        "regression"
+      ],
+      "type": "integration",
+      "precondition": "공개 합성 루틴, 외부 호출 없음",
+      "input": "한 종목의 40kg 상단 이후 42kg 6회 또는 8회, 동일 중량·빈 기록·단위/기구 분리",
+      "action": "실제 분석 상태와 요청의 연구 ID를 함께 확인",
+      "expected": "적응과 성공 모두 과부하 문헌을 제공하며 미비교 기록에서 성공 신호를 생성하지 않는다",
+      "side_effects": "실제 추론·기록 변경 0건",
+      "required": true,
+      "red_expectation": "new_behavior"
+    }
+  ],
+  "regression_suites": [
+    "workout",
+    "security"
+  ]
+}

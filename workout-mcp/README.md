@@ -205,6 +205,8 @@ Clerk의 Invite-only 설정에서 다른 사용자를 추가할 때는 대시보
 
 이 기능은 기본 비활성이다. 보호된 격리 Preview 구성이 검증된 환경에서 `WORKOUT_ROUTINE_REVIEW_ENABLED=yes`가 설정돼야 노출된다. 로컬 통합 테스트는 `create_app(review_enabled=True)`와 일회용 PostgreSQL을 사용한다. 개인 목표·기록은 앱 서버에서 LangGraph로 분석하고, 웹 요청은 외부 모델을 호출하지 않는다. LangChain·Gemma 합성 연동 테스트는 이름이 정해진 가상 사례만 사용한다. [명세와 검증 기준](../docs/tasks/workout-routine-review.md)
 
+합성 Gemma 점검은 목표와 수행 기록에 맞는 연구를 개별 ID로 인용한다. 신규 배경 문헌의 연구 대상, 관찰 결과, 적용 한계와 원문 링크는 [운동과학 카탈로그 검토](../docs/tasks/evidence/wo-science-01/CATALOG-REVIEW.md)에 정리했다.
+
 ### 진행 상황 (점진적 과부하)
 
 루틴 선택 화면에서 **진행 상황 보기**를 누른 뒤 종목을 선택하면 날짜별 그래프를 볼 수 있다. ChatGPT에서 `@운동 기록 앱 티바로우 진행 상황 알려줘`라고 요청할 수도 있다.

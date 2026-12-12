@@ -2,6 +2,8 @@
 import json
 from pathlib import Path
 
+from .routine_review_analysis import USABLE as USABLE_PROGRESS_STATES
+
 
 def load_catalog():
     # Return fresh public dictionaries; callers may prune fields for the model.
@@ -30,7 +32,31 @@ def change_research(card, goal, kind, *, before, after):
     return None
 
 
-def select_science(goal, axes, kinds):
+def contextual_papers(goal, axes, targets):
+    """Select background literature from server observations; confer no change authority."""
+    progression = axes.get('progression', {})
+    signals = set(progression.get('signals', ()))
+    frequency = axes.get('frequency', {})
+    has_records = bool(progression.get('samples'))
+    contexts = {
+        'weekly': bool(frequency.get('samples') or axes.get('volume', {}).get('selected_routine_sessions')),
+        'maintenance': goal == 'maintenance',
+        'progression': bool(signals & USABLE_PROGRESS_STATES),
+        'performance': bool(progression.get('comparable')),
+        'effort_measurement': has_records and not progression.get('comparable'),
+        'order': len(targets) > 1 and has_records,
+        'variety': len(targets) > 1,
+        'equipment': {'free_weight', 'machine'} <= {t['equipment_type'] for t in targets},
+        'decline': bool(signals.intersection(('down', 'stall'))),
+        'stall': 'stall' in signals,
+    }
+    path = Path(__file__).with_name('routine_review_science_context.json')
+    cards = json.loads(path.read_text(encoding='utf-8'))
+    return [card for card in cards if goal in card['goals'] and set(card['axes']).intersection(axes)
+            and contexts[card['selection_context']]]
+
+
+def select_science(goal, axes, kinds, *, targets=()):
     """Include applicable papers in a stable order, independently of Python recommendations."""
     available = set(kinds)
     progression = axes.get('progression', {})
@@ -55,4 +81,5 @@ def select_science(goal, axes, kinds):
                 for source in sources if goal in source['goals'] and available.intersection(source['kinds'])
             ]
         papers.append(card)
+    papers.extend(contextual_papers(goal, axes, targets))
     return sorted(papers, key=lambda card: card['evidence_id'])

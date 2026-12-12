@@ -1,0 +1,61 @@
+{
+  "cases": {
+    "TC-1": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_science_catalog.py::test_catalog_integrity",
+        "assertion": "SCI_CATALOG_INTEGRITY"
+      }
+    ],
+    "TC-2": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_science_catalog.py::test_context_selection",
+        "assertion": "SCI_CONTEXT_SELECTION"
+      }
+    ],
+    "TC-3": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_science_catalog.py::test_blinded_citations",
+        "assertion": "SCI_BLINDED_CITATIONS"
+      }
+    ],
+    "TC-4": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_science_catalog.py::test_change_authority",
+        "assertion": "SCI_CHANGE_AUTHORITY"
+      }
+    ],
+    "TC-5": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_science_catalog.py::test_unoffered_citation",
+        "assertion": "SCI_UNOFFERED_CITATION"
+      }
+    ],
+    "TC-6": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_science_equipment_revision.py::test_registered_equipment_citation",
+        "assertion": "SCI_REGISTERED_EQUIPMENT"
+      }
+    ],
+    "TC-7": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_science_equipment_revision.py::test_equipment_goal_and_brand_matrix",
+        "assertion": "SCI_EQUIPMENT_MATRIX"
+      }
+    ],
+    "TC-8": [
+      {
+        "profile": "workout",
+        "node": "workout-mcp/tests/test_science_progression_revision.py::test_registered_progression_transitions",
+        "assertion": "SCI_WEIGHT_UP"
+      }
+    ]
+  },
+  "replacements": {}
+}
