@@ -108,6 +108,8 @@ def add_web_routes(api, service, *, issuer, origin, verifier, publishable_key, a
         'open_workout': service.open, 'get_routine': service.routine, 'get_draft': service.draft,
         'save_draft': service.save_draft, 'prepare_save': service.prepare, 'commit_save': service.commit,
     }
+    if hasattr(service,'session'):
+        tools['workout_session']=service.session
     if hasattr(service, 'progress'):
         tools['get_progress'] = service.progress
     manifest = {

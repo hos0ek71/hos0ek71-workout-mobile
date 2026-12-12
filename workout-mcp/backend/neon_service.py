@@ -16,6 +16,10 @@ class NeonWorkoutService(Service):
         super().__init__(None, None, draft_store=store)
         self.store = store
 
+    def session(self,action,**data):
+        from .session_db import dispatch
+        return dispatch(self,action,**data)
+
     def open(self, routine=None):
         day = date.fromisoformat(today())
         configs = self.routines()
