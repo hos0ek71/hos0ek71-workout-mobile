@@ -86,3 +86,41 @@ def test_real_order_beats_inverted_receipt_order(db, monkeypatch):
     s = confirm(db, preview(db, s, 1, 0))
     do(db, s, 'close')
     assert hist(db)['latest']['id'] == a['id']
+
+
+def test_frozen_draft_protects_recovery_from_value_change(db):
+    from test_equipment import apply_options
+
+    setup(db)
+    s = add(db, start(db), item())
+    apply_options(db)
+    rows(
+        db,
+        "update workout_private_session_drafts set items=jsonb_set(items,'{0,sets,0,reps}','99') returning revision",
+    )
+    with pytest.raises(Blocked):
+        preview(db, s, 0, recover=True)
+    assert rows(db, 'select count(*) from workout_private_exercise_records') == [(0,)]
+
+
+def test_moved_unfinished_record_can_be_completed(db, monkeypatch):
+    from test_equipment import apply_options
+
+    setup(db, monkeypatch)
+    s = add(db, start(db, False), item())
+    apply_options(db)
+    dest = start(db, False)
+    do(
+        db,
+        s,
+        'move',
+        selected=[s['items'][0]['id']],
+        target=dest['id'],
+        target_revision=0,
+        consent=True,
+        key=str(uuid4()),
+    )
+    moved = db.session('resume', id=dest['id'])
+    done = finish(db, moved)
+    confirm(db, preview(db, done, 0))
+    assert hist(db)['latest']['time_source'] == 'live'
