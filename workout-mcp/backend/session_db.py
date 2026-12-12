@@ -115,6 +115,12 @@ class Commands:
             items=items,
             version=version,
         )
+        if version != self.version and (dr or items):
+            check(
+                journal.get('snapshot')
+                == digest([sid.hex, version, config, s['day'], dr, items]),
+                '원래 초안을 확인할 수 없습니다.',
+            )
         return s, journal, config
 
     def start(self, routine, start_key, mode='live', day=None, delayed=False):
@@ -175,6 +181,20 @@ class Commands:
             ]
         )
         s['draft_revision'] += 1
+        (config,) = self.one(
+            'select config from workout_private_sessions where owner=%s and session_id=%s',
+            s['id'],
+        )
+        journal['snapshot'] = digest(
+            [
+                UUID(s['id']).hex,
+                s['version'],
+                config,
+                s['day'],
+                s['draft_revision'],
+                s['items'],
+            ]
+        )
         if bump:
             s['revision'] += 1
         self.c.execute(
@@ -412,9 +432,10 @@ class Commands:
                     at and at >= dest['started_at'],
                     '이전 운동에서 완료한 기록입니다. 원래 운동에 저장하세요.',
                 )
-            dest['items'].append(
-                dict(x, id=str(uuid4()), original=x.get('original', [s['id'], x['id']]))
-            )
+            moved = dict(x, id=str(uuid4()))
+            if x.get('receipts'):
+                moved['original'] = x.get('original', [s['id'], x['id']])
+            dest['items'].append(moved)
             s['items'].remove(x)
         self.save(dest, dj)
         return self.save(s, j)
@@ -576,6 +597,8 @@ def dispatch(service, action, **data):
             mode, epoch = migration.state(c)
             check(mode == 'active', '운동 세션이 활성화되지 않았습니다.')
             return Commands(service, c, owner, received, epoch).run(action, data)
+    except Blocked:
+        raise
     except (
         psycopg.Error,
         ValueError,
