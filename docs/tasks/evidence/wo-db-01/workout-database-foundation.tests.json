@@ -1196,6 +1196,25 @@
       "side_effects": "누락·중복·날짜 전용 복귀 0",
       "required": true,
       "red_expectation": "new_behavior"
+    },
+    {
+      "id": "TC-61",
+      "requirements": [
+        "AC-11"
+      ],
+      "categories": [
+        "regression",
+        "external_services",
+        "data_quality"
+      ],
+      "type": "integration",
+      "precondition": "DB30-10 · 하이로우 strength, A/B 공통 목표 3세트·8~12회·휴식 150초, 6일간 기구별 40/70kg 독립 완료 표본",
+      "input": "A 총반복 36/36/36/27/27/27, B는 역순·자료 없음·순서 미상·동일 하락 각각. A/B 교환, 양쪽 하락 중 한쪽만 인용도 포함",
+      "action": "Python 후보와 문헌, 최종 요청, 모의 하락 사유 휴식 165초·세트 2·반복 7~11, 서버 검증과 선택 미리보기 대조",
+      "expected": "상반·누락·불명·부분 인용은 공유 변경 defer, 관련 후보·의존 후보·토큰 0. 양쪽 down과 양쪽 사실·유효 문헌 인용 및 다른 관문 충족 시 휴식 165초 후보 1건, 선택 시에만 미리보기",
+      "side_effects": "독립 배치 후보 보존, 승인 전 적용·실호출 0",
+      "required": true,
+      "red_expectation": "new_behavior"
     }
   ],
   "regression_suites": [
