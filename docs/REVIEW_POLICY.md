@@ -48,8 +48,9 @@ GitHub 앱을 사용할 수 있는 대화에서는 권한이 있는 저장소와
 
 ```text
 저장소 hos0ek71/hos0ek71-workout-mobile · 기준 SHA <BASE> · 명세 확정 SHA <SPEC> · 검토 HEAD <HEAD>
-AGENTS.md, 관련 하위 지침, docs/REQUIREMENTS.md, docs/ARCHITECTURE.md,
-docs/DECISIONS.md, docs/REVIEW_POLICY.md, <작업 명세 경로>를 먼저 읽어 줘.
+매 라운드 신규 독립 세션에서 AGENTS.md의 리뷰어 필수 참조 규칙을 따라 줘.
+적용 당시 정책, 승인 명세, 최초 테스트, 실제 PR/CI 및 누적 결함을 조회하고
+참조한 문서·구간, 검토 SHA, 미확인 자료를 짧게 보고해 줘.
 확인 가능한 파일과 SHA를 적고, 승인된 완료 기준에 변경과 증거를 대조해 줘.
 확인된 P0·P1은 위치, 조건, 영향과 근거를 적고 P2·P3는 후속으로 분리해 줘.
 미실행 테스트나 읽지 못한 자료를 표시하고 이 정책에 따라 리뷰 권고를 내려 줘.
